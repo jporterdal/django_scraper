@@ -4,7 +4,7 @@ This guide is for operators running recurring price scrapes. A schedule is an
 `UpdateSchedule` row: a name, a preset **frequency**, an **anchor time**, an
 optional **tag** scope, and an **enabled** flag. When due, a schedule enqueues
 the same background run as the manual "Update All Active / Update Selected"
-buttons (`run_web_update_task`), so results and errors show up in the usual
+buttons (`dispatch_fan_out`), so results and errors show up in the usual
 places.
 
 Manage schedules in the UI under **Schedules** (`/schedules/`) — list, add
@@ -18,7 +18,7 @@ Scheduled runs are dispatched by a Huey **periodic task**
 That task lives in the **Huey worker process**, not the web process:
 
 ```bash
-# Requires a reachable Redis (settings.REDIS_URL, default redis://localhost:6379/0)
+# Requires a reachable Redis (settings.REDIS_URL, e.g. redis://localhost:6379/0; unset means not configured)
 python manage.py run_huey
 ```
 
