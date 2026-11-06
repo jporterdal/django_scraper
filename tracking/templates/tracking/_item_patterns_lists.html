@@ -1,0 +1,25 @@
+{% comment %}
+The Include and Exclude columns of one patterns page group, either All sources or
+a single source. ``group`` has include_rows, exclude_rows, include_manual_field and
+exclude_manual_field; the free-text fields are None in demo mode.
+{% endcomment %}
+<div class="row">
+    <div class="col-md-6 mb-3 mb-md-0">
+        <div class="small fw-semibold mb-1">Include</div>
+        {% for row in group.include_rows %}
+            {% include "tracking/_bulk_edit_tristate_row.html" with row=row label=row.value %}
+        {% empty %}
+            <p class="text-muted small mb-1">No patterns defined.</p>
+        {% endfor %}
+        {% if group.include_manual_field %}{% include "tracking/_bulk_edit_pattern_manual_row.html" with field=group.include_manual_field add_title=add_title %}{% endif %}
+    </div>
+    <div class="col-md-6">
+        <div class="small fw-semibold mb-1">Exclude</div>
+        {% for row in group.exclude_rows %}
+            {% include "tracking/_bulk_edit_tristate_row.html" with row=row label=row.value %}
+        {% empty %}
+            <p class="text-muted small mb-1">No patterns defined.</p>
+        {% endfor %}
+        {% if group.exclude_manual_field %}{% include "tracking/_bulk_edit_pattern_manual_row.html" with field=group.exclude_manual_field add_title=add_title %}{% endif %}
+    </div>
+</div>

@@ -3,11 +3,15 @@ One add/remove/unchanged control for a bulk-edit row (a tag, a vendor-scoped
 expected value, or a manual expected value) — design.md Decision 9. Native
 radios sharing ``row.field_name`` guarantee "exactly one selected"; no
 JavaScript needed for mutual exclusivity or highlighting the active state.
+A row may carry a pre-built ``annotation`` (blank for none) in place of the
+"Active on X / Y items" count.
 {% endcomment %}
 <div class="d-flex align-items-center justify-content-between py-1">
     <div>
         {{ label }}
-        {% if row.count %}
+        {% if row.annotation is not None %}
+            {% if row.annotation %}<div class="small text-muted">{{ row.annotation }}</div>{% endif %}
+        {% elif row.count %}
             <div class="small text-muted">Active on {{ row.count }} / {{ row.total }} item{{ row.total|pluralize }}</div>
         {% endif %}
     </div>

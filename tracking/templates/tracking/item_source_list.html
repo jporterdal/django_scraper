@@ -13,7 +13,12 @@
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center">
             <h4 class="mb-0">Linked Sources</h4>
-            {% if not item|demo_protected %}<a href="{% url 'add_item_source' item.pk %}" class="btn btn-success btn-sm">Add Source</a>{% endif %}
+            {% if not item|demo_protected %}
+            <div class="d-flex flex-wrap justify-content-end gap-2">
+                {% if item_sources %}<a href="{% url 'item_patterns' item.pk %}" class="btn btn-outline-primary btn-sm">Edit Patterns</a>{% endif %}
+                <a href="{% url 'add_item_source' item.pk %}" class="btn btn-success btn-sm">Add Source</a>
+            </div>
+            {% endif %}
         </div>
         <div class="card-body">
             {% if item_sources %}
@@ -24,6 +29,7 @@
                             <th>Source</th>
                             <th>URL suffix</th>
                             <th>Include patterns</th>
+                            <th title="Whether a title must match all Include patterns or any one of them">Include match</th>
                             <th>Exclude patterns</th>
                             <th></th>
                         </tr>
@@ -34,6 +40,7 @@
                             <td>{{ item_source.source.name }} (<code>{{ item_source.source.key }}</code>)</td>
                             <td>{% if item_source.url_suffix %}<code>{{ item_source.url_suffix }}</code>{% else %}<span class="text-muted">—</span>{% endif %}</td>
                             <td>{{ item_source.title_include_patterns|length }}</td>
+                            <td>{% if item_source.title_include_require_all %}All{% else %}Any{% endif %}</td>
                             <td>{{ item_source.title_exclude_patterns|length }}</td>
                             <td class="text-end">
                                 {% if not item|demo_protected %}

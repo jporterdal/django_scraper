@@ -288,6 +288,10 @@ class ItemSource(models.Model):
         blank=True,
         verbose_name="Regex patterns; matching titles are excluded",
     )
+    title_include_require_all = models.BooleanField(
+        default=False,
+        verbose_name="Require a result title to match every include pattern, not just one",
+    )
     pinned_url = models.URLField(
         max_length=1000,
         blank=True,

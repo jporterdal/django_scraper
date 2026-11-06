@@ -61,6 +61,18 @@ SOURCE_EXCLUDE_STATE_PREFIX = "source_exclude_state:"
 SOURCE_INCLUDE_MANUAL_PREFIX = "source_include_manual:"
 SOURCE_EXCLUDE_MANUAL_PREFIX = "source_exclude_manual:"
 
+# Single-item patterns page. All sources fields have their own names, so they
+# can't collide with a Source key, and a per-source Require all checkbox sits
+# beside the rows above.
+ALL_SOURCES_INCLUDE_STATE_PREFIX = "all_sources_include_state:"
+ALL_SOURCES_EXCLUDE_STATE_PREFIX = "all_sources_exclude_state:"
+ALL_SOURCES_INCLUDE_MANUAL_FIELD = "all_sources_include_manual"
+ALL_SOURCES_EXCLUDE_MANUAL_FIELD = "all_sources_exclude_manual"
+ALL_SOURCES_REQUIRE_ALL_FIELD = "all_sources_require_all"
+SOURCE_REQUIRE_ALL_PREFIX = "source_require_all:"
+REQUIRE_ALL_ON = "require_all"
+REQUIRE_ALL_OFF = "match_any"
+
 # Sentinel for BulkAddItemsForm "No tag" choice (distinct from unchosen "").
 BULK_ADD_TAG_NONE = "__none__"
 BULK_ADD_MAX_TERMS = 200
@@ -100,7 +112,8 @@ MAX_PAGES_HELP_TEXT = (
 
 INCLUDE_HELP_TEXT = (
     "One regex per line. A result is kept if it matches at least one include "
-    "pattern (leave empty to allow all). Patterns are case-insensitive and match "
+    "pattern, or every one with Require all ticked (leave empty to allow all). "
+    "Patterns are case-insensitive and match "
     "anywhere in the title. "
     "Examples — include: Lightning Bolt · \\(NM\\) · MSI.*5070 · RTX 5070"
 )
@@ -111,6 +124,13 @@ EXCLUDE_HELP_TEXT = (
     "[Foil]); use \\[Beatdown\\] for a literal bracket and \\b...\\b for word "
     "boundaries. "
     "Examples — exclude: Foil · Japanese · \\bJP\\b · \\bTi\\b · Refurb"
+)
+
+REQUIRE_ALL_LABEL = "Require all Include patterns"
+
+REQUIRE_ALL_HELP_TEXT = (
+    "Every Include pattern must match, instead of at least one. Put either/or "
+    "alternatives on one line, such as Foil|Etched."
 )
 
 EXPECTED_PRODUCT_LINE_HELP_TEXT = (
@@ -437,10 +457,15 @@ class ItemSourceForm(forms.ModelForm):
             "url_suffix",
             "pinned_url",
             "title_include_patterns",
+            "title_include_require_all",
             "title_exclude_patterns",
         ]
+        labels = {
+            "title_include_require_all": REQUIRE_ALL_LABEL,
+        }
         help_texts = {
             "pinned_url": PINNED_URL_HELP_TEXT,
+            "title_include_require_all": REQUIRE_ALL_HELP_TEXT,
         }
 
     def __init__(self, *args, **kwargs):
@@ -809,6 +834,7 @@ def create_items_from_bulk_add(terms, tag, priority, source_forms, metadata_prov
                     url_suffix="" if is_demo() else data.get("url_suffix") or "",
                     pinned_url="" if is_demo() else data.get("pinned_url") or "",
                     title_include_patterns=data.get("title_include_patterns") or [],
+                    title_include_require_all=bool(data.get("title_include_require_all")),
                     title_exclude_patterns=data.get("title_exclude_patterns") or [],
                 )
             if metadata_provider_key:
@@ -838,7 +864,123 @@ def _parse_bulk_edit_suggestion_choice_value(raw):
     return parsed[0], parsed[1]
 
 
-class BulkEditItemsForm(forms.Form):
+class SourcePatternFormMixin:
+    """Pattern rows and free-text boxes shared by Bulk Edit and the patterns page.
+
+    The host form sets ``self.item_ids`` before building groups, and lists its
+    free-text pattern fields in ``pattern_manual_prefixes``.
+    """
+
+    pattern_manual_prefixes = (SOURCE_INCLUDE_MANUAL_PREFIX, SOURCE_EXCLUDE_MANUAL_PREFIX)
+
+    def _add_tristate_field(self, name):
+        self.fields[name] = forms.ChoiceField(
+            choices=BULK_EDIT_TRISTATE_CHOICES,
+            required=False,
+            initial=BULK_EDIT_LEAVE,
+            widget=forms.RadioSelect,
+        )
+        return {"field_name": name, "selected": self[name].value() or BULK_EDIT_LEAVE}
+
+    def _add_pattern_manual_field(self, name):
+        self.fields[name] = forms.CharField(
+            required=False,
+            widget=forms.Textarea(
+                attrs={"rows": 3, "placeholder": "Add new pattern(s), one per line"}
+            ),
+        )
+
+    def _build_source_pattern_groups(self):
+        """One group per Source configured in the selection (design.md
+        Decision 10): a tri-state row per already-configured pattern for
+        each of Include/Exclude, plus a free-text manual-add textarea per
+        (Source, field) since patterns have no suggestion-fallback source.
+        """
+        groups = []
+        demo = is_demo()
+        presets = demo_dataset.preset_pattern_values() if demo else ()
+        for group in source_pattern_groups_for_items(self.item_ids):
+            source_key = group["source"].pk
+            if demo:
+                # Offer every preset as a row, even ones no selected item has yet.
+                for key in ("include_patterns", "exclude_patterns"):
+                    present = {pattern for pattern, _count in group[key]}
+                    group[key] = list(group[key]) + [
+                        (pattern, 0) for pattern in presets if pattern not in present
+                    ]
+
+            include_rows = []
+            for pattern, count in group["include_patterns"]:
+                row = self._add_tristate_field(
+                    SOURCE_INCLUDE_STATE_PREFIX
+                    + _bulk_edit_suggestion_choice_value(source_key, pattern)
+                )
+                row["value"] = pattern
+                row["count"] = count
+                # Only items with this Source's ItemSource configured could
+                # ever have this pattern active.
+                row["total"] = group["item_count"]
+                include_rows.append(row)
+
+            exclude_rows = []
+            for pattern, count in group["exclude_patterns"]:
+                row = self._add_tristate_field(
+                    SOURCE_EXCLUDE_STATE_PREFIX
+                    + _bulk_edit_suggestion_choice_value(source_key, pattern)
+                )
+                row["value"] = pattern
+                row["count"] = count
+                row["total"] = group["item_count"]
+                exclude_rows.append(row)
+
+            if demo:
+                groups.append({
+                    "source": group["source"],
+                    "item_count": group["item_count"],
+                    "include_rows": include_rows,
+                    "exclude_rows": exclude_rows,
+                    "include_manual_field": None,
+                    "exclude_manual_field": None,
+                })
+                continue
+
+            include_manual_name = f"{SOURCE_INCLUDE_MANUAL_PREFIX}{source_key}"
+            exclude_manual_name = f"{SOURCE_EXCLUDE_MANUAL_PREFIX}{source_key}"
+            self._add_pattern_manual_field(include_manual_name)
+            self._add_pattern_manual_field(exclude_manual_name)
+
+            groups.append({
+                "source": group["source"],
+                "item_count": group["item_count"],
+                "include_rows": include_rows,
+                "exclude_rows": exclude_rows,
+                "include_manual_field": self[include_manual_name],
+                "exclude_manual_field": self[exclude_manual_name],
+            })
+        return groups
+
+    def clean(self):
+        """Validate every free-text pattern field as regex.
+
+        These are dynamically named, and most can't have a per-field
+        ``clean_<name>`` method (the name contains a colon), so validation lives
+        here instead. An invalid line is reported against its own field without
+        touching any other field's lines.
+        """
+        cleaned = super().clean()
+        if cleaned is None:
+            return cleaned
+        for field_name, value in list(cleaned.items()):
+            if not field_name.startswith(self.pattern_manual_prefixes):
+                continue
+            try:
+                _validate_regex_patterns(_lines_to_list(value))
+            except forms.ValidationError as exc:
+                self.add_error(field_name, exc)
+        return cleaned
+
+
+class BulkEditItemsForm(SourcePatternFormMixin, forms.Form):
     """Combined bulk-edit form for the workspace; every field defaults to
     "leave unchanged" (see ``BULK_EDIT_LEAVE``), so an apply round only
     touches the fields the operator explicitly set away from that default.
@@ -906,15 +1048,6 @@ class BulkEditItemsForm(forms.Form):
         """
         return [self["priority"], self["active"], self["metadata_provider_key"]]
 
-    def _add_tristate_field(self, name):
-        self.fields[name] = forms.ChoiceField(
-            choices=BULK_EDIT_TRISTATE_CHOICES,
-            required=False,
-            initial=BULK_EDIT_LEAVE,
-            widget=forms.RadioSelect,
-        )
-        return {"field_name": name, "selected": self[name].value() or BULK_EDIT_LEAVE}
-
     def _build_tag_rows(self):
         counts = tag_activity_for_items(self.item_ids)
         rows = []
@@ -975,85 +1108,6 @@ class BulkEditItemsForm(forms.Form):
 
         return groups
 
-    def _build_source_pattern_groups(self):
-        """One group per Source configured in the selection (design.md
-        Decision 10): a tri-state row per already-configured pattern for
-        each of Include/Exclude, plus a free-text manual-add textarea per
-        (Source, field) since patterns have no suggestion-fallback source.
-        """
-        groups = []
-        demo = is_demo()
-        presets = demo_dataset.preset_pattern_values() if demo else ()
-        for group in source_pattern_groups_for_items(self.item_ids):
-            source_key = group["source"].pk
-            if demo:
-                # Offer every preset as a row, even ones no selected item has yet.
-                for key in ("include_patterns", "exclude_patterns"):
-                    present = {pattern for pattern, _count in group[key]}
-                    group[key] = list(group[key]) + [
-                        (pattern, 0) for pattern in presets if pattern not in present
-                    ]
-
-            include_rows = []
-            for pattern, count in group["include_patterns"]:
-                row = self._add_tristate_field(
-                    SOURCE_INCLUDE_STATE_PREFIX
-                    + _bulk_edit_suggestion_choice_value(source_key, pattern)
-                )
-                row["value"] = pattern
-                row["count"] = count
-                # Only items with this Source's ItemSource configured could
-                # ever have this pattern active.
-                row["total"] = group["item_count"]
-                include_rows.append(row)
-
-            exclude_rows = []
-            for pattern, count in group["exclude_patterns"]:
-                row = self._add_tristate_field(
-                    SOURCE_EXCLUDE_STATE_PREFIX
-                    + _bulk_edit_suggestion_choice_value(source_key, pattern)
-                )
-                row["value"] = pattern
-                row["count"] = count
-                row["total"] = group["item_count"]
-                exclude_rows.append(row)
-
-            if demo:
-                groups.append({
-                    "source": group["source"],
-                    "item_count": group["item_count"],
-                    "include_rows": include_rows,
-                    "exclude_rows": exclude_rows,
-                    "include_manual_field": None,
-                    "exclude_manual_field": None,
-                })
-                continue
-
-            include_manual_name = f"{SOURCE_INCLUDE_MANUAL_PREFIX}{source_key}"
-            exclude_manual_name = f"{SOURCE_EXCLUDE_MANUAL_PREFIX}{source_key}"
-            self.fields[include_manual_name] = forms.CharField(
-                required=False,
-                widget=forms.Textarea(
-                    attrs={"rows": 3, "placeholder": "Add new pattern(s), one per line"}
-                ),
-            )
-            self.fields[exclude_manual_name] = forms.CharField(
-                required=False,
-                widget=forms.Textarea(
-                    attrs={"rows": 3, "placeholder": "Add new pattern(s), one per line"}
-                ),
-            )
-
-            groups.append({
-                "source": group["source"],
-                "item_count": group["item_count"],
-                "include_rows": include_rows,
-                "exclude_rows": exclude_rows,
-                "include_manual_field": self[include_manual_name],
-                "exclude_manual_field": self[exclude_manual_name],
-            })
-        return groups
-
     def clean_priority(self):
         value = self.cleaned_data.get("priority")
         if not value or value == BULK_EDIT_LEAVE:
@@ -1076,30 +1130,229 @@ class BulkEditItemsForm(forms.Form):
             return ""
         return value
 
-    def clean(self):
-        """Validate every per-Source manual-add textarea as regex.
 
-        These are the only dynamically-named fields whose per-field
-        ``clean_<name>`` can't be defined as a method (the name contains a
-        colon), so validation lives here instead — reusing
-        ``_validate_regex_patterns`` verbatim (design.md Decision 10,
-        task 12.4). An invalid line is reported against its own field
-        without touching any other field's lines.
+class ItemPatternsForm(SourcePatternFormMixin, forms.Form):
+    """Include/Exclude patterns and Require all across one item's linked sources.
+
+    Every row defaults to leave unchanged and every free-text box is empty, so a
+    round only touches what the operator set. ``save`` is all-or-nothing, unlike
+    Bulk Edit: this is one decision about one item, so a partial save would
+    mislead.
+    """
+
+    pattern_manual_prefixes = SourcePatternFormMixin.pattern_manual_prefixes + (
+        ALL_SOURCES_INCLUDE_MANUAL_FIELD,
+        ALL_SOURCES_EXCLUDE_MANUAL_FIELD,
+    )
+
+    def __init__(self, *args, item, **kwargs):
+        self.item = item
+        self.item_ids = [item.pk]
+        super().__init__(*args, **kwargs)
+
+        # ``save`` works on its own freshly loaded rows, so these keep showing
+        # saved state even after a rejected or failed round.
+        self.item_sources = {
+            item_source.source_id: item_source
+            for item_source in ItemSource.objects.filter(item=item).select_related("item")
+        }
+        self.source_pattern_groups = [
+            group
+            for group in self._build_source_pattern_groups()
+            if group["source"].pk in self.item_sources
+        ]
+        for group in self.source_pattern_groups:
+            self._finish_source_group(group)
+        self.all_sources_group = (
+            self._build_all_sources_group() if len(self.source_pattern_groups) >= 2 else None
+        )
+
+        _apply_bootstrap_form_classes(self)
+
+    def _finish_source_group(self, group):
+        """Add a source's Require all checkbox, and hide its rows' item counts.
+
+        A stored pattern on one source is always "1 / 1", so rows stay silent,
+        except that demo rows also list unset presets and so mark stored ones.
         """
+        item_source = self.item_sources[group["source"].pk]
+        group["item_source"] = item_source
+        demo = is_demo()
+        for row in group["include_rows"] + group["exclude_rows"]:
+            row["annotation"] = "Active" if demo and row["count"] else ""
+
+        name = f"{SOURCE_REQUIRE_ALL_PREFIX}{group['source'].pk}"
+        self.fields[name] = forms.BooleanField(
+            required=False,
+            initial=item_source.title_include_require_all,
+            label=REQUIRE_ALL_LABEL,
+            help_text=REQUIRE_ALL_HELP_TEXT,
+        )
+        group["require_all_field"] = self[name]
+
+    def _build_all_sources_group(self):
+        self.fields[ALL_SOURCES_REQUIRE_ALL_FIELD] = forms.ChoiceField(
+            choices=[
+                (BULK_EDIT_LEAVE, "Leave unchanged"),
+                (REQUIRE_ALL_ON, "Require all"),
+                (REQUIRE_ALL_OFF, "Match any"),
+            ],
+            required=False,
+            initial=BULK_EDIT_LEAVE,
+            label="Require all, for every source",
+            help_text=REQUIRE_ALL_HELP_TEXT,
+        )
+        group = {
+            "require_all_field": self[ALL_SOURCES_REQUIRE_ALL_FIELD],
+            "include_rows": self._build_all_sources_rows(
+                "include_rows", ALL_SOURCES_INCLUDE_STATE_PREFIX
+            ),
+            "exclude_rows": self._build_all_sources_rows(
+                "exclude_rows", ALL_SOURCES_EXCLUDE_STATE_PREFIX
+            ),
+            "include_manual_field": None,
+            "exclude_manual_field": None,
+        }
+        if not is_demo():
+            self._add_pattern_manual_field(ALL_SOURCES_INCLUDE_MANUAL_FIELD)
+            self._add_pattern_manual_field(ALL_SOURCES_EXCLUDE_MANUAL_FIELD)
+            group["include_manual_field"] = self[ALL_SOURCES_INCLUDE_MANUAL_FIELD]
+            group["exclude_manual_field"] = self[ALL_SOURCES_EXCLUDE_MANUAL_FIELD]
+        return group
+
+    def _build_all_sources_rows(self, rows_key, prefix):
+        """One row per distinct pattern on any linked source, with its source count."""
+        source_counts = {}
+        for group in self.source_pattern_groups:
+            for row in group[rows_key]:
+                source_counts.setdefault(row["value"], 0)
+                if row["count"]:
+                    source_counts[row["value"]] += 1
+
+        total = len(self.source_pattern_groups)
+        rows = []
+        for pattern, count in source_counts.items():
+            row = self._add_tristate_field(
+                prefix + _bulk_edit_suggestion_choice_value(None, pattern)
+            )
+            row["value"] = pattern
+            row["annotation"] = f"On {count} / {total} sources"
+            rows.append(row)
+        return rows
+
+    def clean(self):
         cleaned = super().clean()
-        if cleaned is None:
-            return cleaned
-        for field_name, value in list(cleaned.items()):
-            if not (
-                field_name.startswith(SOURCE_INCLUDE_MANUAL_PREFIX)
-                or field_name.startswith(SOURCE_EXCLUDE_MANUAL_PREFIX)
-            ):
-                continue
-            try:
-                _validate_regex_patterns(_lines_to_list(value))
-            except forms.ValidationError as exc:
-                self.add_error(field_name, exc)
+        if is_demo():
+            self._reject_non_preset_demo_submission()
         return cleaned
+
+    def _reject_non_preset_demo_submission(self):
+        """Fail the whole round if a demo request names a non-preset pattern.
+
+        The demo has no free-text boxes or non-preset rows, so such a field isn't
+        declared on this form and would otherwise just be ignored while the rest
+        of the submission saved.
+        """
+        state_prefixes = (
+            SOURCE_INCLUDE_STATE_PREFIX,
+            SOURCE_EXCLUDE_STATE_PREFIX,
+            ALL_SOURCES_INCLUDE_STATE_PREFIX,
+            ALL_SOURCES_EXCLUDE_STATE_PREFIX,
+        )
+        patterns = []
+        for key in self.data:
+            if key.startswith(state_prefixes):
+                pair = _parse_bulk_edit_suggestion_choice_value(key.partition(":")[2])
+                if pair is not None and self.data.get(key) in ("add", "remove"):
+                    patterns.append(pair[1])
+            elif key.startswith(self.pattern_manual_prefixes):
+                patterns.extend(_lines_to_list(self.data.get(key)))
+        try:
+            _validate_regex_patterns(patterns)
+        except forms.ValidationError as exc:
+            self.add_error(None, exc)
+
+    def _expand_pattern_changes(self, state_prefix, manual_prefix, all_state_prefix, all_manual_field):
+        """Turn one list's submitted fields into ``{source_key: (adds, removes)}``.
+
+        All sources rows and boxes join every source's own sets. A pattern added
+        to a source is never also removed from it, so an explicit add wins and the
+        pattern keeps its place in the stored list.
+        """
+        cleaned = self.cleaned_data
+        add_by_source, remove_by_source = _parse_source_pattern_states(cleaned, state_prefix)
+        manual_by_source = _parse_source_pattern_manual(cleaned, manual_prefix)
+        all_add, all_remove = _parse_source_pattern_states(cleaned, all_state_prefix)
+        all_manual = _lines_to_list(cleaned.get(all_manual_field))
+
+        changes = {}
+        for source_key in self.item_sources:
+            adds = [
+                *sorted(all_add.get(None, ())),
+                *all_manual,
+                *sorted(add_by_source.get(source_key, ())),
+                *manual_by_source.get(source_key, ()),
+            ]
+            removes = {*all_remove.get(None, ()), *remove_by_source.get(source_key, ())}
+            changes[source_key] = (adds, removes.difference(adds))
+        return changes
+
+    def _require_all_value(self, item_source):
+        """The All sources control when set, else that source's own checkbox."""
+        choice = self.cleaned_data.get(ALL_SOURCES_REQUIRE_ALL_FIELD)
+        if choice == REQUIRE_ALL_ON:
+            return True
+        if choice == REQUIRE_ALL_OFF:
+            return False
+        return self.cleaned_data.get(
+            f"{SOURCE_REQUIRE_ALL_PREFIX}{item_source.source_id}",
+            item_source.title_include_require_all,
+        )
+
+    def save(self):
+        """Apply the round atomically, saving only changed sources; return how many."""
+        include_changes = self._expand_pattern_changes(
+            SOURCE_INCLUDE_STATE_PREFIX,
+            SOURCE_INCLUDE_MANUAL_PREFIX,
+            ALL_SOURCES_INCLUDE_STATE_PREFIX,
+            ALL_SOURCES_INCLUDE_MANUAL_FIELD,
+        )
+        exclude_changes = self._expand_pattern_changes(
+            SOURCE_EXCLUDE_STATE_PREFIX,
+            SOURCE_EXCLUDE_MANUAL_PREFIX,
+            ALL_SOURCES_EXCLUDE_STATE_PREFIX,
+            ALL_SOURCES_EXCLUDE_MANUAL_FIELD,
+        )
+
+        changed_count = 0
+        with transaction.atomic():
+            for item_source in ItemSource.objects.select_for_update().filter(item=self.item):
+                before = {
+                    field: getattr(item_source, field)
+                    for field in (
+                        "title_include_patterns",
+                        "title_exclude_patterns",
+                        "title_include_require_all",
+                    )
+                }
+                include_add, include_remove = include_changes.get(item_source.source_id, ((), ()))
+                exclude_add, exclude_remove = exclude_changes.get(item_source.source_id, ((), ()))
+                _apply_pattern_changes(
+                    item_source,
+                    include_add=include_add,
+                    include_remove=include_remove,
+                    exclude_add=exclude_add,
+                    exclude_remove=exclude_remove,
+                )
+                item_source.title_include_require_all = self._require_all_value(item_source)
+
+                changed_fields = [
+                    field for field, value in before.items() if getattr(item_source, field) != value
+                ]
+                if changed_fields:
+                    item_source.save(update_fields=changed_fields)
+                    changed_count += 1
+        return changed_count
 
 
 def _resolve_suggestion_subsets(item_ids, pairs):
@@ -1208,6 +1461,30 @@ def _remove_patterns(existing, removals):
         return existing
     remove_set = set(removals)
     return [pattern for pattern in existing if pattern not in remove_set]
+
+
+def _apply_pattern_changes(
+    item_source, *, include_add=(), include_remove=(), exclude_add=(), exclude_remove=()
+):
+    """Apply add/remove sets to one ``ItemSource``'s pattern lists, without saving.
+
+    Removes run before adds, so a pattern in both ends up present. Returns the
+    names of the fields it touched.
+    """
+    touched_fields = []
+    if include_add or include_remove:
+        item_source.title_include_patterns = _merge_patterns(
+            _remove_patterns(item_source.title_include_patterns, include_remove),
+            include_add,
+        )
+        touched_fields.append("title_include_patterns")
+    if exclude_add or exclude_remove:
+        item_source.title_exclude_patterns = _merge_patterns(
+            _remove_patterns(item_source.title_exclude_patterns, exclude_remove),
+            exclude_add,
+        )
+        touched_fields.append("title_exclude_patterns")
+    return touched_fields
 
 
 def _parse_tag_states(cleaned_data):
@@ -1340,23 +1617,13 @@ def _apply_bulk_edit_to_item(
             # No ItemSource for this Source on this item — left untouched,
             # per design.md Decision 10; never create one as a side effect.
             continue
-        item_source_fields = []
-        include_add = include_add_by_source.get(source_key, ())
-        include_remove = include_remove_by_source.get(source_key, ())
-        if include_add or include_remove:
-            item_source.title_include_patterns = _merge_patterns(
-                _remove_patterns(item_source.title_include_patterns, include_remove),
-                include_add,
-            )
-            item_source_fields.append("title_include_patterns")
-        exclude_add = exclude_add_by_source.get(source_key, ())
-        exclude_remove = exclude_remove_by_source.get(source_key, ())
-        if exclude_add or exclude_remove:
-            item_source.title_exclude_patterns = _merge_patterns(
-                _remove_patterns(item_source.title_exclude_patterns, exclude_remove),
-                exclude_add,
-            )
-            item_source_fields.append("title_exclude_patterns")
+        item_source_fields = _apply_pattern_changes(
+            item_source,
+            include_add=include_add_by_source.get(source_key, ()),
+            include_remove=include_remove_by_source.get(source_key, ()),
+            exclude_add=exclude_add_by_source.get(source_key, ()),
+            exclude_remove=exclude_remove_by_source.get(source_key, ()),
+        )
         if item_source_fields:
             item_source.save(update_fields=item_source_fields)
 

@@ -66,6 +66,44 @@ class PatternAwareIngestTests(TestCase):
         self.assertEqual(SearchResult.objects.count(), 1)
         self.assertEqual(SearchResult.objects.get().title, "Lightning Bolt (NM)")
 
+    def _require_all_rows(self):
+        return [
+            {
+                "title": "Lightning Bolt (NM) Foil",
+                "price": 1.50,
+                "category": "Cards",
+                "in_stock": True,
+            },
+            {
+                "title": "Lightning Bolt (NM)",
+                "price": 1.00,
+                "category": "Cards",
+                "in_stock": True,
+            },
+        ]
+
+    def test_require_all_stores_only_titles_matching_every_include(self):
+        self.item_source.title_include_patterns = [r"\(NM\)", "Foil"]
+        self.item_source.title_include_require_all = True
+        self.item_source.save(
+            update_fields=["title_include_patterns", "title_include_require_all"]
+        )
+
+        self._run(self._require_all_rows())
+
+        self.assertEqual(
+            list(SearchResult.objects.values_list("title", flat=True)),
+            ["Lightning Bolt (NM) Foil"],
+        )
+
+    def test_default_stores_titles_matching_any_include(self):
+        self.item_source.title_include_patterns = [r"\(NM\)", "Foil"]
+        self.item_source.save(update_fields=["title_include_patterns"])
+
+        self._run(self._require_all_rows())
+
+        self.assertEqual(SearchResult.objects.count(), 2)
+
     def test_exclude_pattern_skips_matching_titles(self):
         self.item_source.title_exclude_patterns = ["Foil"]
         self.item_source.save(update_fields=["title_exclude_patterns"])

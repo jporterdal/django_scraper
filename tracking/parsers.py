@@ -29,12 +29,14 @@ class JSONSearchParser:
         source=None,
         include_patterns=None,
         exclude_patterns=None,
+        include_require_all=False,
     ):
         self.term = term
         self.expected_product_line = list(expected_product_line or [])
         self.expected_category = list(expected_category or [])
         self.include_patterns = list(include_patterns or [])
         self.exclude_patterns = list(exclude_patterns or [])
+        self.include_require_all = include_require_all
         self.source = source
         self.url = None
         self.results = []
@@ -116,10 +118,16 @@ class JSONSearchParser:
             )
             return
 
-        if not matching.title_matches_rules(title, self.include_patterns, self.exclude_patterns):
+        if not matching.title_matches_rules(
+            title,
+            self.include_patterns,
+            self.exclude_patterns,
+            require_all_includes=self.include_require_all,
+        ):
             logger.debug(
-                "Dropping pattern-excluded result: title=%r include_patterns=%r exclude_patterns=%r",
-                title, self.include_patterns, self.exclude_patterns,
+                "Dropping pattern-excluded result: title=%r include_patterns=%r "
+                "exclude_patterns=%r include_require_all=%r",
+                title, self.include_patterns, self.exclude_patterns, self.include_require_all,
             )
             return
 

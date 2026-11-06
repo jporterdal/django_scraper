@@ -121,6 +121,18 @@ Operators can change fields across many existing items at once from `view_terms`
 - Authoring brand-new `expected_product_line`/`expected_category` manual values via free text in bulk mode — the tri-state control only ever offers manual values *already present* somewhere in the selection; there's no bulk equivalent yet of the single-item edit form's manual textarea for typing a value no selected item has. This deferral does **not** extend to Search patterns above — that field's free-text add path is deliberately in scope, since patterns have no suggestion fallback the way `expected_*` does.
 - An audit/undo log of bulk changes — a mistaken Apply (e.g. the wrong tag added to 50 items) has no built-in recovery path beyond manually reversing it.
 
+## Editing one item's patterns
+
+To change the title patterns on one item's sources, open the item's Sources page and click **Edit Patterns**. The button appears once the item has at least one source. The page edits Include and Exclude patterns only; URL suffix and pinned URL stay on each source's own **Edit** form.
+
+- **Per-source groups**: each linked source has one add/remove/unchanged control per stored pattern, plus a box for new patterns, one per line. Patterns are stored exactly as typed, each as its own entry. Adding a pattern a source already has, or removing one it doesn't have, does nothing.
+- **All sources group**: with two or more sources, a group at the top adds typed patterns to every source. It also has a row per distinct pattern, showing "On X / Y sources", to add or remove that pattern everywhere. If a row here conflicts with a source's own row, an explicit add wins for that source.
+- **Apply and Done**: **Apply** saves and returns to the same page, so you can keep refining. **Done** returns to the Sources page. A round is all-or-nothing: one invalid line saves nothing, reports the error beside its box, and keeps your other entries.
+- **Require all**: by default a title passes if it matches any Include pattern, so `5070` and `16\s?GB` together still keep a "GeForce RTX 4060 16GB". With **Require all Include patterns** ticked, a title must match every one. Excludes are unaffected. Put either/or alternatives on one line, such as `Foil|Etched`, because separate rows all become required, including rows from before you turned the setting on. Each source has its own checkbox, and the All sources group has a leave unchanged / require all / match any control that overrides those checkboxes for that round. The setting is also on the single-source Add and Edit forms and on Bulk Add, and the Sources page shows it in its **Include match** column as All or Any. Bulk Edit doesn't change it. A pattern added there to a source with Require all on must also match.
+- **Match feedback**: each source shows how many of its distinct stored titles currently pass all relevance criteria, such as "12 of 15 stored titles match", with a warning at 0 because that source may contribute no price. This matters because results rejected at scrape time are never stored, so a too-strict pattern otherwise fails silently and can't be recovered. The count covers stored titles only, not titles rejected earlier or listed by the vendor now, so a source already narrowed by earlier patterns can show a flattering ratio.
+
+In demo mode the page works on visitor-created items only. Patterns are limited to the presets, with no free-text boxes, and the Require all controls stay available.
+
 ## PostgreSQL
 
 Database backend is selected by `DATABASE_URL`:

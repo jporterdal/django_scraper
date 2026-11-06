@@ -32,6 +32,7 @@ urlpatterns = [
     path("sources/<str:pk>/edit/", views.SourceUpdateView.as_view(), name="edit_source"),
     path("sources/<str:pk>/delete/", views.SourceDeleteView.as_view(), name="delete_source"),
     path("item/<int:pk>/sources/", views.ItemSourceListView.as_view(), name="item_sources"),
+    path("item/<int:pk>/patterns/", views.ItemPatternsView.as_view(), name="item_patterns"),
     path("item/<int:pk>/sources/add/", views.ItemSourceCreateView.as_view(), name="add_item_source"),
     path("item_source/<int:pk>/edit/", views.ItemSourceUpdateView.as_view(), name="edit_item_source"),
     path("item_source/<int:pk>/delete/", views.ItemSourceDeleteView.as_view(), name="delete_item_source"),
