@@ -9,6 +9,15 @@ Fan-out (D8): a scheduled or manual web update creates one ``WebUpdate`` and
 enqueues one ``fetch_one`` task per ``ItemSource`` (see ``dispatch_fan_out``),
 instead of a single task looping every item-source inline. This lets deferring
 one rate-limited scope free the worker for other, ready item-sources.
+
+Every task uses djhuey's ``db_task`` / ``db_periodic_task``, never the bare
+``task`` / ``periodic_task``. The ``db_`` variants call
+``close_old_connections()`` before and after each run. That is the
+worker-side equivalent of Django's per-request connection cleanup. Without
+it, a consumer thread keeps its Postgres connection for its whole life. If
+the database drops that connection (a restart, maintenance, or a network
+blip), every later task on the thread fails with "the connection is closed"
+until the worker restarts.
 """
 
 import logging
@@ -16,7 +25,7 @@ import time
 
 from django.utils import timezone
 from huey import crontab
-from huey.contrib.djhuey import periodic_task, task
+from huey.contrib.djhuey import db_periodic_task, db_task
 
 from .locks import get_unit_lock, lock_ttl_for_eta, unit_lock_key
 from .metadata_providers import get_metadata_providers
@@ -110,7 +119,7 @@ def dispatch_fan_out(item_ids=None):
     return webupdate
 
 
-@task()
+@db_task()
 def fetch_one(webupdate_id, item_source_id, attempt=0):
     """Per-ItemSource Huey unit of work (D8/task 4.2).
 
@@ -252,7 +261,7 @@ def fetch_one(webupdate_id, item_source_id, attempt=0):
 # The helpers below (``get_due_schedules`` / ``resolve_schedule_item_ids`` /
 # ``dispatch_due_schedules``) hold all the due-resolution and tag/item-scope
 # logic so they can be unit-tested without a running Huey consumer. The
-# ``@periodic_task`` at the bottom is the only worker-only piece: it wakes every
+# ``@db_periodic_task`` at the bottom is the only worker-only piece: it wakes every
 # minute and delegates to ``dispatch_due_schedules``.
 # ---------------------------------------------------------------------------
 
@@ -325,7 +334,7 @@ def dispatch_due_schedules(now=None):
     return dispatched
 
 
-@periodic_task(crontab(minute="*"))
+@db_periodic_task(crontab(minute="*"))
 def dispatch_scheduled_updates():
     """Huey periodic task: every minute, enqueue runs for any due schedules.
 
@@ -356,7 +365,7 @@ def dispatch_scheduled_updates():
 METADATA_DRAIN_BATCH_SIZE = 10
 
 
-@task()
+@db_task()
 def fetch_metadata(fetch_request_id):
     """Resolve metadata for one queued ``MetadataFetchRequest`` (task 4.1).
 
@@ -437,7 +446,7 @@ def drain_pending_metadata_fetch_requests():
     """Dispatch up to ``METADATA_DRAIN_BATCH_SIZE`` pending metadata fetches.
 
     Plain (undecorated) function so it is directly unit-testable, mirroring
-    ``dispatch_due_schedules`` vs. the ``@periodic_task`` wrapper below. Any
+    ``dispatch_due_schedules`` vs. the ``@db_periodic_task`` wrapper below. Any
     remainder beyond the batch size stays queued for the next wake. Returns
     the number of requests dispatched.
     """
@@ -453,7 +462,7 @@ def drain_pending_metadata_fetch_requests():
     return len(fetch_request_ids)
 
 
-@periodic_task(crontab(minute="*"))
+@db_periodic_task(crontab(minute="*"))
 def drain_metadata_fetch_queue():
     """Huey periodic task: wakes once a minute and drains the metadata fetch queue.
 
