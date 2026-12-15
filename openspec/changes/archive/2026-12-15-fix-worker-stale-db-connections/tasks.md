@@ -14,4 +14,4 @@
 
 ## 4. Deploy (operator)
 
-- [ ] 4.1 Restart the Railway worker service, then deploy this change. Verify: the worker logs show `dispatch_scheduled_updates` and `drain_metadata_fetch_queue` running each minute with no `OperationalError`, and items lose the `stale` tag after their next scheduled update.
+- [x] 4.1 Restart the Railway worker service, then deploy this change. Verify: the worker logs show `dispatch_scheduled_updates` and `drain_metadata_fetch_queue` running each minute with no `OperationalError`, and items lose the `stale` tag after their next scheduled update.
