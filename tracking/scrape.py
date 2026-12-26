@@ -637,6 +637,7 @@ def fetch_one_unit(webupdate, item_source, fetcher=None, attempt=0, run_id=None,
         )
         parser.include_patterns = list(item_source.title_include_patterns or [])
         parser.exclude_patterns = list(item_source.title_exclude_patterns or [])
+        parser.include_require_all = item_source.title_include_require_all
         parser.source = source
 
     headers = source.build_request_headers(search_term)

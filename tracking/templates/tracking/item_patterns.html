@@ -1,0 +1,83 @@
+{% extends "tracking/base.html" %}
+
+{% block title %}Patterns for {{ item.text }}{% endblock %}
+
+{% block extra_css %}
+    {% include "tracking/_tristate_styles.html" %}
+{% endblock %}
+
+{% block content %}
+    <h1 class="text-center mb-4">Patterns for “{{ item.text }}”</h1>
+
+    {% if form.source_pattern_groups %}
+    <form method="post">
+        {% csrf_token %}
+
+        {% if form.errors %}
+            <div class="alert alert-danger" role="alert">
+                Nothing was saved. Fix the problem below and apply again.
+                {{ form.non_field_errors }}
+            </div>
+        {% endif %}
+
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <p class="text-muted small mb-0">
+                {% if demo_mode %}Set a row to + or &minus;, then apply.{% else %}Set a row to + or &minus;, or type new patterns, then apply.{% endif %}
+                Match counts cover stored titles only, not titles rejected at scrape time or listed by the vendor now.
+            </p>
+            {% include "tracking/_regex_help.html" %}
+        </div>
+
+        {% if form.all_sources_group %}
+        <div class="card mb-3 border-primary-subtle">
+            <div class="card-header">
+                <h2 class="h5 mb-0">All sources</h2>
+            </div>
+            <div class="card-body">
+                {% include "tracking/_item_patterns_lists.html" with group=form.all_sources_group add_title="Added to every source" %}
+                {% with field=form.all_sources_group.require_all_field %}
+                <div class="mt-3" style="max-width: 24rem;">
+                    <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                    {{ field }}
+                    <div class="form-text" id="{{ field.auto_id }}_helptext">{{ field.help_text }} This overrides the checkboxes below.</div>
+                    {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+                </div>
+                {% endwith %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% for group in form.source_pattern_groups %}
+        <div class="card mb-3">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h2 class="h5 mb-0">{{ group.source.name }} (<code>{{ group.source.key }}</code>)</h2>
+                {% if group.feedback.total %}
+                    <span class="small {% if group.feedback.matching %}text-muted{% else %}text-warning-emphasis fw-semibold{% endif %}">{{ group.feedback.matching }} of {{ group.feedback.total }} stored titles match</span>
+                {% else %}
+                    <span class="small text-muted">No stored results yet</span>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                {% if group.feedback.total and not group.feedback.matching %}
+                    <div class="alert alert-warning py-2 small" role="alert">
+                        None of this source's stored titles match its current criteria, so it may contribute no price.
+                    </div>
+                {% endif %}
+                {% include "tracking/_item_patterns_lists.html" with group=group add_title="Added to this source" %}
+                <div class="mt-3">
+                    {% include "tracking/_form_check_field.html" with field=group.require_all_field %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+
+        <div class="d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-primary">Apply</button>
+            <a href="{% url 'item_sources' item.pk %}" class="btn btn-outline-secondary">Done</a>
+        </div>
+    </form>
+    {% else %}
+        <p class="text-muted">No sources linked yet.</p>
+        <a href="{% url 'item_sources' item.pk %}" class="btn btn-outline-secondary">Done</a>
+    {% endif %}
+{% endblock %}

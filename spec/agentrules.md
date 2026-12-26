@@ -40,4 +40,4 @@
     warnings). If the **Dependency overview** section exists, treat the given ordering as hard prerequisites for assignment — a **Parallel-safe**
     identification alone is not sufficient to decide whether two steps may run concurrently.
 
-11. **Do not stage or commit changes.** All edits need to be reviewed locally before staging or committing. Agents **must not** stage or commit any changes using git. If this interferes with implementing instructions, stop further work on the blocked instructions, write a clear note in your section, and highlight the question in the completion summary.
+11. **Do not stage or commit changes without an explicit request from the user.** All edits need to be reviewed locally before staging or committing. Agents **must not** stage or commit any changes using git unless the user has explicitly requested it. For now, agents must also not offer to stage or commit. If this interferes with implementing instructions, stop further work on the blocked instructions, write a clear note in your section, and highlight the question in the completion summary.

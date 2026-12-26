@@ -327,6 +327,50 @@ class CreateItemsFromBulkAddTests(TestCase):
             self.assertIn(self.tag, item.tags.all())
 
 
+class BulkAddRequireAllTests(AuthedClientTestCase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.source_a = make_cc_source(name="Source A")
+        cls.source_b = make_source(key="f2f", name="Source B", parser_key="shopify")
+
+    def _post(self, rows):
+        data = {
+            "tag": BULK_ADD_TAG_NONE,
+            "search_terms": "Alpha\nBeta",
+            "priority": str(SearchableItem.Priority.B),
+            "form-TOTAL_FORMS": str(len(rows)),
+            "form-INITIAL_FORMS": "0",
+        }
+        for index, (source, require_all) in enumerate(rows):
+            data[f"form-{index}-source"] = source.pk
+            if require_all:
+                data[f"form-{index}-title_include_require_all"] = "on"
+        return self.client.post(reverse("bulk_add"), data)
+
+    def test_ticked_form_sets_every_created_item_and_unticked_stays_off(self):
+        # The second row stands in for one added by "Add another source".
+        response = self._post([(self.source_a, False), (self.source_b, True)])
+
+        self.assertEqual(response.status_code, 302)
+        for text in ("Alpha", "Beta"):
+            self.assertFalse(
+                ItemSource.objects.get(item__text=text, source=self.source_a).title_include_require_all
+            )
+            self.assertTrue(
+                ItemSource.objects.get(item__text=text, source=self.source_b).title_include_require_all
+            )
+
+    def test_checkbox_rendered_inline_in_saved_rows_and_added_row_template(self):
+        response = self.client.get(reverse("bulk_add"))
+
+        content = response.content.decode()
+        template = content.split('id="empty-source-form"')[1]
+        self.assertIn('name="form-0-title_include_require_all"', content)
+        self.assertIn('name="form-__prefix__-title_include_require_all"', template)
+        self.assertIn('for="id_form-__prefix__-title_include_require_all" class="form-check-label"', template)
+
+
 class BulkAddHTTPTests(AuthedClientTestCase):
     """Step 3 — end-to-end GET/POST coverage for bulk add wiring."""
 
@@ -376,6 +420,8 @@ class BulkAddHTTPTests(AuthedClientTestCase):
             data[prefix + "title_exclude_patterns"] = row.get(
                 "title_exclude_patterns", ""
             )
+            if row.get("title_include_require_all"):
+                data[prefix + "title_include_require_all"] = "on"
         return data
 
     def _bulk_post(

@@ -44,12 +44,25 @@ def value_matches_any(value, expected_values) -> bool:
     )
 
 
-def title_matches_rules(title: str, include_patterns: list, exclude_patterns: list) -> bool:
-    """Return True if title passes include/exclude rules. Empty lists = pass."""
+def title_matches_rules(
+    title: str,
+    include_patterns: list,
+    exclude_patterns: list,
+    *,
+    require_all_includes: bool = False,
+) -> bool:
+    """Return True if title passes include/exclude rules. Empty lists = pass.
+
+    A title passes the include check by matching any include pattern, or every
+    one when ``require_all_includes`` is set. Each pattern is evaluated on its
+    own, so ``8GB|Founders`` stays an either/or even when all are required.
+    """
     if exclude_patterns and any(re.search(p, title, re.I) for p in exclude_patterns):
         return False
-    if include_patterns and not any(re.search(p, title, re.I) for p in include_patterns):
-        return False
+    if include_patterns:
+        combine = all if require_all_includes else any
+        if not combine(re.search(p, title, re.I) for p in include_patterns):
+            return False
     return True
 
 
@@ -79,4 +92,5 @@ def result_matches_item_source(title, category, product_line, item_source) -> bo
         title,
         item_source.title_include_patterns or [],
         item_source.title_exclude_patterns or [],
+        require_all_includes=item_source.title_include_require_all,
     )

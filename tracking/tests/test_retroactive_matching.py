@@ -32,6 +32,29 @@ class DetailChartRetroactiveExclusionTests(AuthedClientTestCase):
         view.object = self.item
         return view.get_context_data()
 
+    def test_toggling_require_all_removes_and_restores_a_stored_row(self):
+        self.item_source.title_include_patterns = ["Foil", "Etched"]
+        self.item_source.save(update_fields=["title_include_patterns"])
+
+        update = WebUpdate.objects.create()
+        make_search_result(
+            self.item, self.source, update, title="Lightning Bolt Foil", price=5.0
+        )
+
+        def chart_prices():
+            chart_data = json.loads(self._context()["chart_data_json"])
+            return chart_data.get(self.source.key, {}).get("prices", [])
+
+        self.assertEqual(chart_prices(), [5.0])
+
+        self.item_source.title_include_require_all = True
+        self.item_source.save(update_fields=["title_include_require_all"])
+        self.assertEqual(chart_prices(), [])
+
+        self.item_source.title_include_require_all = False
+        self.item_source.save(update_fields=["title_include_require_all"])
+        self.assertEqual(chart_prices(), [5.0])
+
     def test_chart_excludes_excluded_row_but_table_still_lists_it(self):
         self.item_source.title_exclude_patterns = ["Foil"]
         self.item_source.save(update_fields=["title_exclude_patterns"])

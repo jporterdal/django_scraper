@@ -1,0 +1,14 @@
+    <style>
+        /* Soften just the tri-state add/remove buttons' saturation and
+           brightness — not Bootstrap's global success/danger colors, which
+           stay at full strength for ordinary Add/Delete buttons elsewhere
+           in the app. Multiplies against whatever the active theme (light
+           or dark, see base.html's theme toggle) already resolves those
+           colors to, so no separate light/dark hex values to maintain.
+           Reduces a perceptual effect (chromostereopsis) where a fully
+           saturated red border can appear to sit at a slightly different
+           depth than its neighbors against this app's dark theme. */
+        .tristate-btn-soft {
+            filter: saturate(0.6) brightness(0.94);
+        }
+    </style>

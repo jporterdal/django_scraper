@@ -6,7 +6,7 @@ Defines the requirement that a stored `SearchResult` row is only used in price/c
 ## Requirements
 
 ### Requirement: Stored results are re-validated against current relevance criteria before use
-A stored `SearchResult` row SHALL only be considered by a "Latest price" calculation or the detail-page price-history chart while it currently matches the owning `SearchableItem`'s and `ItemSource`'s relevance criteria — the search term (`SearchableItem.text`), `expected_product_line`, `expected_category` (both per-vendor), and the `ItemSource`'s `title_include_patterns`/`title_exclude_patterns`. A row is evaluated against the *current* value of each field, not the value in effect when the row was fetched and stored.
+A stored `SearchResult` row SHALL only be considered by a "Latest price" calculation or the detail-page price-history chart while it currently matches the owning `SearchableItem`'s and `ItemSource`'s relevance criteria — the search term (`SearchableItem.text`), `expected_product_line`, `expected_category` (both per-vendor), and the `ItemSource`'s `title_include_patterns`/`title_exclude_patterns`, together with its Require all setting. A row is evaluated against the *current* value of each field, not the value in effect when the row was fetched and stored.
 
 #### Scenario: A pattern added after storage excludes an already-stored row
 - **WHEN** a `SearchResult` row was stored before an `ItemSource` exclude pattern existed, and the pattern is later added and now matches that row's title
@@ -27,6 +27,10 @@ A stored `SearchResult` row SHALL only be considered by a "Latest price" calcula
 #### Scenario: A still-matching row continues to be used normally
 - **WHEN** a `SearchResult` row currently matches all applicable relevance criteria
 - **THEN** it is eligible for Latest price and chart calculations exactly as before this change, with no regression for the common case
+
+#### Scenario: Changing the Require all setting re-evaluates stored rows
+- **WHEN** a `SearchResult` row was stored while an `ItemSource` matched any Include pattern, the row's title matches only one of two Include patterns, and Require all is then enabled
+- **THEN** the row is no longer considered when computing Latest price or the chart, and it becomes eligible again if Require all is later disabled
 
 ### Requirement: Retroactive matching does not alter stored history
 Re-evaluating a `SearchResult` row against current relevance criteria SHALL NOT delete, mutate, or hide the row from the historical record. Excluding a row from a calculation is a read-time/display decision, not a data-retention one.

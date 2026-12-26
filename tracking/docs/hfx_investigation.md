@@ -68,7 +68,7 @@ https://store.storepass.co/saas/search?store_id=Q5MjnQr1MA&name={term}&with_coun
 ## 3. Sample request headers
 
 ```http
-User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36
+User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36
 Accept: application/json
 Origin: https://hfxgames.com
 Referer: https://hfxgames.com/search?q=Lightning+Bolt

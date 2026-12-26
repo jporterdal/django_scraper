@@ -111,6 +111,70 @@ class ItemSourceFormTests(AuthedClientTestCase):
         self.assertEqual(item_source.title_include_patterns, ["RTX 5070"])
         self.assertEqual(item_source.title_exclude_patterns, ["\\bTi\\b", "SUPER"])
 
+    def test_edit_returns_to_the_items_sources_page(self):
+        item_source = ItemSource.objects.create(item=self.item, source=self.source)
+
+        response = self.client.post(
+            reverse("edit_item_source", args=[item_source.pk]),
+            self._base_data(title_include_patterns="RTX 5070"),
+            follow=True,
+        )
+
+        self.assertRedirects(response, reverse("item_sources", args=[self.item.pk]))
+        self.assertContains(response, "Item source updated.")
+
+    def test_invalid_edit_stays_on_the_form(self):
+        item_source = ItemSource.objects.create(item=self.item, source=self.source)
+
+        response = self.client.post(
+            reverse("edit_item_source", args=[item_source.pk]),
+            self._base_data(title_include_patterns="[["),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Invalid regex pattern")
+        item_source.refresh_from_db()
+        self.assertEqual(item_source.title_include_patterns, [])
+
+    def test_add_form_saves_require_all(self):
+        response = self.client.post(
+            reverse("add_item_source", args=[self.item.pk]),
+            self._base_data(title_include_require_all="on"),
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(ItemSource.objects.get(item=self.item).title_include_require_all)
+
+    def test_add_form_leaves_require_all_off_by_default(self):
+        self.client.post(reverse("add_item_source", args=[self.item.pk]), self._base_data())
+        self.assertFalse(ItemSource.objects.get(item=self.item).title_include_require_all)
+
+    def test_edit_form_sets_and_clears_require_all(self):
+        item_source = ItemSource.objects.create(item=self.item, source=self.source)
+        url = reverse("edit_item_source", args=[item_source.pk])
+
+        self.client.post(url, self._base_data(title_include_require_all="on"))
+        item_source.refresh_from_db()
+        self.assertTrue(item_source.title_include_require_all)
+
+        self.client.post(url, self._base_data())
+        item_source.refresh_from_db()
+        self.assertFalse(item_source.title_include_require_all)
+
+    def test_form_shows_require_all_checkbox_with_reminder_and_inline_label(self):
+        response = self.client.get(reverse("add_item_source", args=[self.item.pk]))
+
+        self.assertContains(response, 'name="title_include_require_all"')
+        self.assertContains(response, 'class="form-check-input"')
+        self.assertContains(
+            response,
+            '<label for="id_title_include_require_all" class="form-check-label">'
+            "Require all Include patterns</label>",
+            html=True,
+        )
+        self.assertContains(response, "Foil|Etched.")
+
+
 class ResultMatchesItemSourceTests(TestCase):
     """Phase 2 Step 5 — result_matches_item_source() pattern-aware matching.
 

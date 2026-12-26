@@ -4,7 +4,7 @@ This guide is for operators configuring or debugging API-backed `Source`
 rows. It covers what to set, what Redis buys you in production, and where to
 look when a scrape is deferring or giving up. For the internal design
 (pacing algorithm, atomic reserve, fan-out mechanics), see
-`openspec/changes/api-rate-limit-awareness/design.md`.
+`openspec/changes/archive/2026-08-18-api-rate-limit-awareness/design.md`.
 
 ## What `rate_limit_profile` does
 

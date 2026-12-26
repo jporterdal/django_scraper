@@ -28,7 +28,7 @@
 
 `request_headers`:
 ```json
-{"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", "Accept": "application/json", "Accept-Language": "en-CA,en;q=0.9"}
+{"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36", "Accept": "application/json", "Accept-Language": "en-CA,en;q=0.9"}
 ```
 
 **Important:** `parser_key: shopify` is **not** correct for this vendor despite the store running on Shopify. `ShopifyParser` (`tracking/parsers.py`) expects a raw Elasticsearch-style envelope (`data["hits"]["hits"][]["_source"]`), which is the shape used by `f2f`'s bespoke third-party `prod-indexer` search app — not the shape Shopify's own native Predictive Search API returns. Mastermind's response is `data["resources"]["results"]["products"][]`. Feeding this fixture to `ShopifyParser.parse_data()` would silently produce zero results (the `hits` key just doesn't exist — no exception is raised). See the investigation doc's §2 for the full comparison and what a correct parser would need to read instead.
@@ -72,7 +72,7 @@ term = 'lego'
 url = 'https://mastermindtoys.com/search/suggest.json'
 params = {'q': term, 'resources[type]': 'product', 'resources[limit]': 10}
 headers = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36',
     'Accept': 'application/json',
     'Accept-Language': 'en-CA,en;q=0.9',
 }

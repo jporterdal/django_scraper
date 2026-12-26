@@ -13,6 +13,7 @@ import logging
 from .forms import (
     BulkAddItemsForm,
     BulkEditItemsForm,
+    ItemPatternsForm,
     ItemSourceForm,
     ItemSourceFormSet,
     SearchableItemCreateForm,
@@ -985,7 +986,7 @@ class ItemSourceUpdateView(DemoProtectedObjectMixin, UpdateView):
 
     def get_success_url(self):
         messages.success(self.request, "Item source updated.")
-        return reverse("view_terms")
+        return reverse("item_sources", args=[self.object.item_id])
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -1113,6 +1114,86 @@ class ItemSourceCreateView(DemoProtectedObjectMixin, CreateView):
         context["form_title"] = f"Add Source to “{self.item.text}”"
         context["submit_label"] = "Add Source"
         return context
+
+
+def _source_match_feedback(item, item_sources):
+    """Per-source counts of an item's distinct stored titles that currently match.
+
+    Returns ``{source_key: {"matching": int, "total": int}}``. Uses the same check
+    as the detail page, so the two can't disagree. A title counts if any stored
+    combination of its category and product line passes. One query, whatever the
+    number of sources; ``item_sources`` must already have ``.item`` loaded.
+    """
+    titles = defaultdict(set)
+    matching_titles = defaultdict(set)
+    rows = (
+        SearchResult.objects.filter(item=item)
+        .order_by()
+        .values_list("source_id", "title", "category", "product_line")
+        .distinct()
+    )
+    for source_key, title, category, product_line in rows:
+        item_source = item_sources.get(source_key)
+        if item_source is None:
+            continue
+        titles[source_key].add(title)
+        if title not in matching_titles[source_key] and result_matches_item_source(
+            title, category, product_line, item_source
+        ):
+            matching_titles[source_key].add(title)
+    return {
+        source_key: {
+            "matching": len(matching_titles[source_key]),
+            "total": len(titles[source_key]),
+        }
+        for source_key in item_sources
+    }
+
+
+class ItemPatternsView(DemoProtectedObjectMixin, View):
+    """Edit Include/Exclude patterns and Require all across one item's sources.
+
+    A successful Apply redirects back here, so a reload can't reapply it and the
+    match feedback always reads saved state.
+    """
+
+    template_name = "tracking/item_patterns.html"
+
+    def get_protected_target(self):
+        return get_object_or_404(SearchableItem, pk=self.kwargs["pk"])
+
+    def get_protected_redirect_url(self, target):
+        return reverse("item_sources", args=[target.pk])
+
+    def get(self, request, pk):
+        item = get_object_or_404(SearchableItem, pk=pk)
+        return self._render(request, item, ItemPatternsForm(item=item))
+
+    def post(self, request, pk):
+        item = get_object_or_404(SearchableItem, pk=pk)
+        form = ItemPatternsForm(request.POST, item=item)
+        if not form.is_valid():
+            return self._render(request, item, form)
+        try:
+            changed_count = form.save()
+        except Exception:
+            logger.exception("Applying patterns failed for item %s", item.pk)
+            messages.error(request, "Nothing was saved because the changes could not be applied.")
+            return self._render(request, item, form)
+        if changed_count:
+            messages.success(
+                request,
+                f"Patterns updated on {changed_count} source{'s' if changed_count != 1 else ''}.",
+            )
+        else:
+            messages.info(request, "No changes to apply.")
+        return redirect("item_patterns", pk=item.pk)
+
+    def _render(self, request, item, form):
+        feedback = _source_match_feedback(item, form.item_sources)
+        for group in form.source_pattern_groups:
+            group["feedback"] = feedback[group["source"].pk]
+        return render(request, self.template_name, {"item": item, "form": form})
 
 
 class ItemSourceDeleteView(DemoProtectedObjectMixin, DeleteView):

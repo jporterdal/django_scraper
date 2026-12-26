@@ -28,7 +28,7 @@
 
 `request_headers`:
 ```json
-{"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", "Accept": "application/json", "Accept-Language": "en-CA,en;q=0.9"}
+{"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36", "Accept": "application/json", "Accept-Language": "en-CA,en;q=0.9"}
 ```
 
 **Important — `parser_key` cannot be set to `shopify` for this vendor.** `ShopifyParser` (`tracking/parsers.py`) expects an Elasticsearch-shaped body (`hits.hits[]._source.variants[]...`), which is the shape used by f2f's bespoke third-party search app. This vendor's endpoint is Shopify's own **native** Predictive Search API and returns a completely different shape: `resources.results.products[]`, flat product-level fields, `variants` always empty. Pointing `ShopifyParser` at this response would not error — `data.get("hits", {})` just returns `{}`, so the parser would silently produce zero results. Leave `parser_key` unset/document the gap until a dedicated parser is written (see [tracking/docs/javablend_investigation.md](../../../docs/javablend_investigation.md), §7, for a sketch of what that parser needs to do).
@@ -77,7 +77,7 @@ term = 'Ethiopia'
 url = 'https://javablendcoffee.com/search/suggest.json'
 params = {'q': term, 'resources[type]': 'product', 'resources[limit]': 10}
 headers = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36',
     'Accept': 'application/json',
     'Accept-Language': 'en-CA,en;q=0.9',
 }

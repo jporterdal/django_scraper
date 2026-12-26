@@ -29,12 +29,14 @@ class JSONSearchParser:
         source=None,
         include_patterns=None,
         exclude_patterns=None,
+        include_require_all=False,
     ):
         self.term = term
         self.expected_product_line = list(expected_product_line or [])
         self.expected_category = list(expected_category or [])
         self.include_patterns = list(include_patterns or [])
         self.exclude_patterns = list(exclude_patterns or [])
+        self.include_require_all = include_require_all
         self.source = source
         self.url = None
         self.results = []
@@ -116,10 +118,16 @@ class JSONSearchParser:
             )
             return
 
-        if not matching.title_matches_rules(title, self.include_patterns, self.exclude_patterns):
+        if not matching.title_matches_rules(
+            title,
+            self.include_patterns,
+            self.exclude_patterns,
+            require_all_includes=self.include_require_all,
+        ):
             logger.debug(
-                "Dropping pattern-excluded result: title=%r include_patterns=%r exclude_patterns=%r",
-                title, self.include_patterns, self.exclude_patterns,
+                "Dropping pattern-excluded result: title=%r include_patterns=%r "
+                "exclude_patterns=%r include_require_all=%r",
+                title, self.include_patterns, self.exclude_patterns, self.include_require_all,
             )
             return
 
@@ -177,7 +185,7 @@ class CCSearchParser(HTMLResponseParserMixin, SearchParser):
 
     def read_price(self, data):
         try:
-            self.price = float(re.match(".*\$([0-9\.\,]+)$", data.strip())[1].replace(",", ""))
+            self.price = float(re.match(r".*\$([0-9\.\,]+)$", data.strip())[1].replace(",", ""))
         except TypeError:  # no match!
             # TODO: refactor this to handle price data being within an element containing other elements
             logger.error("Could not find price in element data!")
@@ -190,13 +198,12 @@ class CCSearchParser(HTMLResponseParserMixin, SearchParser):
 
 
     def read_instock(self, data):
-        pattern = ".*?(\S.*\S).*?"
-        m = re.match(pattern, data, re.DOTALL)  # Instruct re to include endlines in [.]
-        if not m:
+        text = data.strip()
+        if not text:  # whitespace-only chunk: keep waiting for the real text
             self.instock = False
             return False
 
-        self.instock = m.group(1).lower() == "In Store - Available for Pickup".lower()
+        self.instock = text.lower() == "In Store - Available for Pickup".lower()
         return True
 
 

@@ -118,6 +118,26 @@ class JSONSearchParserRelevanceTests(SimpleTestCase):
 
         self.assertEqual(parser.results, [])
 
+    def test_include_require_all_drops_title_matching_only_one_pattern(self):
+        from tracking.parsers import JSONSearchParser
+
+        parser = JSONSearchParser(
+            include_patterns=["5070", r"16\s?GB"], include_require_all=True
+        )
+        parser.add_result(title="GeForce RTX 4060 16GB", price=1, instock=True)
+        self.assertEqual(parser.results, [])
+
+        parser.add_result(title="GeForce RTX 5070 16 GB", price=1, instock=True)
+        self.assertEqual(len(parser.results), 1)
+
+    def test_include_patterns_default_to_match_any(self):
+        from tracking.parsers import JSONSearchParser
+
+        parser = JSONSearchParser(include_patterns=["5070", r"16\s?GB"])
+        parser.add_result(title="GeForce RTX 4060 16GB", price=1, instock=True)
+
+        self.assertEqual(len(parser.results), 1)
+
     def test_zero_word_match_is_excluded(self):
         from tracking.parsers import JSONSearchParser
 

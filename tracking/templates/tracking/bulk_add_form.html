@@ -92,7 +92,10 @@
                 </div>
 
                 <hr class="my-4">
-                <h2 class="h5 mb-3">Item sources (optional)</h2>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                    <h2 class="h5 mb-0">Item sources (optional)</h2>
+                    {% include "tracking/_regex_help.html" %}
+                </div>
                 <p class="text-muted small">
                     Each configured source is created for every new item. Leave rows blank for no sources.
                 </p>
@@ -110,6 +113,8 @@
                                         {{ field }}
                                         <label for="{{ field.id_for_label }}" class="form-check-label">Skip using this source</label>
                                     </div>
+                                {% elif field.name == "title_include_require_all" %}
+                                    {% include "tracking/_form_check_field.html" %}
                                 {% else %}
                                     <div class="mb-3">
                                         <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
@@ -135,6 +140,8 @@
                                     {{ field }}
                                     <label for="{{ field.id_for_label }}" class="form-check-label">Remove this source</label>
                                 </div>
+                            {% elif field.name == "title_include_require_all" %}
+                                {% include "tracking/_form_check_field.html" %}
                             {% else %}
                                 <div class="mb-3">
                                     <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>

@@ -1,0 +1,15 @@
+{% comment %}
+Regular-expression help for anywhere patterns can be typed. The popover opens on
+hover and on keyboard focus (initialised in base.html). Its content is static, and
+it renders nothing in demo mode, where visitors can't type patterns.
+{% endcomment %}
+{% if not demo_mode %}
+<span class="d-inline-flex align-items-center gap-1 small text-muted">
+    Pattern help
+    <button type="button" class="btn btn-outline-secondary btn-sm rounded-circle py-0 px-2"
+            aria-label="Regular expression help"
+            data-bs-toggle="popover" data-bs-trigger="hover focus" data-bs-placement="bottom" data-bs-html="true"
+            data-bs-title="Regular expressions"
+            data-bs-content="{% filter force_escape %}<p class="mb-2">Patterns are case-insensitive and match anywhere in the title.</p><ul class="list-unstyled mb-0"><li><code>16\s?GB</code> optional space</li><li><code>\b137\b</code> whole number</li><li><code>Foil|Etched</code> either one</li><li><code>MSI.*5070</code> anything in between</li><li><code>\(NM\)</code> literal bracket</li></ul>{% endfilter %}">?</button>
+</span>
+{% endif %}

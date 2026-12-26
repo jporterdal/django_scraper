@@ -34,6 +34,7 @@ class ItemSourceAdmin(admin.ModelAdmin):
         "url_suffix",
         "pinned_url",
         "title_include_patterns",
+        "title_include_require_all",
         "title_exclude_patterns",
     ]
 

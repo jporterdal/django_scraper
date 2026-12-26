@@ -184,3 +184,54 @@ class UpdateProgressViewTests(AuthedClientTestCase):
             response, reverse("update_progress", args=[webupdate.pk])
         )
         self.assertContains(response, "htmx.org")
+
+
+class WorkerConnectionHygieneTests(TestCase):
+    """Every Huey task must recycle stale DB connections (prod incident).
+
+    The bare djhuey ``task`` / ``periodic_task`` decorators never call
+    ``close_old_connections()``. A consumer thread then keeps its Postgres
+    connection forever, so once the database drops it, every later run on that
+    thread fails with "the connection is closed" and schedules stop dispatching.
+    """
+
+    def _tasks(self):
+        from huey.api import TaskWrapper
+
+        import tracking.tasks as tasks_module
+
+        found = {
+            name: obj
+            for name, obj in vars(tasks_module).items()
+            if isinstance(obj, TaskWrapper)
+        }
+        self.assertTrue(found)
+        return found
+
+    def test_every_task_is_wrapped_by_close_db(self):
+        # db_task / db_periodic_task wrap the function in close_db (via
+        # functools.wraps) and expose the unwrapped one as ``call_local``.
+        for name, wrapper in self._tasks().items():
+            with self.subTest(task=name):
+                self.assertIs(
+                    getattr(wrapper.func, "__wrapped__", None),
+                    getattr(wrapper, "call_local", object()),
+                    f"{name} must use db_task / db_periodic_task",
+                )
+
+    def test_periodic_tasks_close_old_connections_outside_immediate_mode(self):
+        from tracking.tasks import (
+            dispatch_scheduled_updates,
+            drain_metadata_fetch_queue,
+        )
+
+        # Set the private flag rather than the ``immediate`` setter, which
+        # would swap HUEY's storage over to Redis.
+        with patch.object(HUEY, "_immediate", False), patch(
+            "huey.contrib.djhuey.close_old_connections"
+        ) as close_old:
+            for periodic in (dispatch_scheduled_updates, drain_metadata_fetch_queue):
+                close_old.reset_mock()
+                with self.subTest(task=periodic.call_local.__name__):
+                    periodic.func()
+                    self.assertEqual(close_old.call_count, 2)

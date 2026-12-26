@@ -30,7 +30,7 @@ The values below are copied from the **currently configured** `Source` row for k
 
 `request_headers`:
 ```json
-{"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", "Content-Type": "application/json", "Accept": "application/json", "Origin": "https://store.wizardtower.com", "Referer": "https://store.wizardtower.com/search?q={term}"}
+{"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36", "Content-Type": "application/json", "Accept": "application/json", "Origin": "https://store.wizardtower.com", "Referer": "https://store.wizardtower.com/search?q={term}"}
 ```
 
 `request_body_template`:

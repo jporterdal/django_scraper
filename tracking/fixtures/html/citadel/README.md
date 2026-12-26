@@ -28,7 +28,7 @@
 
 `request_headers`:
 ```json
-{"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", "Accept": "application/json", "Accept-Language": "en-CA,en;q=0.9"}
+{"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36", "Accept": "application/json", "Accept-Language": "en-CA,en;q=0.9"}
 ```
 
 **On `parser_key`:** the response shape (`resources.results.products[]`, string `price`, boolean `available`, always-empty `variants[]`) does **not** match `ShopifyParser.parse_data()` in `tracking/parsers.py`, which expects `hits.hits[]._source.variants[].price`/`.inventoryQuantity` (an Elasticsearch-hit shape used by f2f's bespoke third-party search app, not Shopify's own native endpoints). Running `ShopifyParser` against this fixture would iterate zero results (no `hits` key at all) rather than error — a silent failure mode, not a loud one. None of the other three registered parsers (`CCSearchParser`, `StorepassParser`, `WtFiltersParser`) match either. A new parser is needed; see `tracking/docs/citadel_investigation.md` Section 9 for a sketch. Writing it is out of scope for this investigation.
@@ -80,7 +80,7 @@ url = (
     f'?q={quote_plus(term)}&resources[type]=product&resources[limit]=10'
 )
 headers = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36',
     'Accept': 'application/json',
     'Accept-Language': 'en-CA,en;q=0.9',
 }

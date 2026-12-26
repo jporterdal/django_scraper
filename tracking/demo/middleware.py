@@ -23,6 +23,7 @@ DEMO_ALLOWED_WRITE_URL_NAMES = frozenset({
     "add_item_source",
     "edit_item_source",
     "delete_item_source",
+    "item_patterns",
     "add_tag",
     "edit_tag",
     "delete_tag",

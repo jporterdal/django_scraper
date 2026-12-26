@@ -11,7 +11,7 @@
 
 ## Source form values
 
-The values below are copied from the **currently configured** `Source` row for key `hfx` in this app's database (verified 2026-08-17) — this is what the "Add/Edit Source" form should contain, not a re-derivation:
+The values below are copied from the **currently configured** `Source` row for key `hfx` in this app's database (verified 2026-08-17; `User-Agent` updated 2026-12-19 after Storepass began rejecting the old Chrome 120 string with HTTP 403 `UNSUPPORTED_BROWSER`) — this is what the "Add/Edit Source" form should contain, not a re-derivation:
 
 | SourceForm field | Value |
 |---|---|
@@ -28,7 +28,7 @@ The values below are copied from the **currently configured** `Source` row for k
 
 `request_headers`:
 ```json
-{"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", "Accept": "application/json", "Origin": "https://hfxgames.com", "Referer": "https://hfxgames.com/search?q=Lightning+Bolt"}
+{"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36", "Accept": "application/json", "Origin": "https://hfxgames.com", "Referer": "https://hfxgames.com/search?q=Lightning+Bolt"}
 ```
 
 ## Term relevance filtering

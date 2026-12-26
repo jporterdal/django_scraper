@@ -16,6 +16,73 @@ class TitleMatchesRulesTests(SimpleTestCase):
         self.assertFalse(title_matches_rules(title, [], ["MSI.*"]))
         self.assertTrue(title_matches_rules(title, ["MSI.*5070"], ["Gigabyte.*"]))
 
+    def test_require_all_off_keeps_match_any(self):
+        from tracking.matching import title_matches_rules
+
+        includes = ["5070", r"16\s?GB"]
+        self.assertTrue(title_matches_rules("GeForce RTX 4060 16GB", includes, []))
+        self.assertTrue(
+            title_matches_rules(
+                "GeForce RTX 4060 16GB", includes, [], require_all_includes=False
+            )
+        )
+
+    def test_require_all_on_needs_every_include(self):
+        from tracking.matching import title_matches_rules
+
+        includes = ["5070", r"16\s?GB"]
+        self.assertFalse(
+            title_matches_rules(
+                "GeForce RTX 4060 16GB", includes, [], require_all_includes=True
+            )
+        )
+        self.assertTrue(
+            title_matches_rules(
+                "GeForce RTX 5070 16 GB", includes, [], require_all_includes=True
+            )
+        )
+
+    def test_require_all_either_or_on_one_line_still_works(self):
+        from tracking.matching import title_matches_rules
+
+        self.assertTrue(
+            title_matches_rules(
+                "GeForce RTX 5070 Founders",
+                ["5070", "8GB|Founders"],
+                [],
+                require_all_includes=True,
+            )
+        )
+
+    def test_require_all_applies_to_older_separate_rows(self):
+        from tracking.matching import title_matches_rules
+
+        self.assertFalse(
+            title_matches_rules(
+                "Lightning Bolt [137] [Etched]",
+                ["Foil", "Etched", r"\b137\b"],
+                [],
+                require_all_includes=True,
+            )
+        )
+
+    def test_require_all_with_empty_includes_passes(self):
+        from tracking.matching import title_matches_rules
+
+        self.assertTrue(title_matches_rules("Anything", [], [], require_all_includes=True))
+
+    def test_require_all_leaves_excludes_unaffected(self):
+        from tracking.matching import title_matches_rules
+
+        self.assertFalse(
+            title_matches_rules(
+                "GeForce RTX 5070 16GB Refurb",
+                ["5070", "16GB"],
+                ["Used", "Refurb"],
+                require_all_includes=True,
+            )
+        )
+
 
 class TermMatchesTests(SimpleTestCase):
     def test_blank_term_always_matches(self):
