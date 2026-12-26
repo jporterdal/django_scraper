@@ -48,6 +48,7 @@ While demo mode is enabled, the system SHALL reject every request with an unsafe
 - creating, editing and deleting visitor-created items and their item-sources
 - bulk add
 - bulk edit
+- applying changes on the single-item patterns page, for visitor-created items
 - creating, editing and deleting visitor-created tags
 - the metadata actions on visitor-created items
 - triggering a price update
@@ -61,6 +62,14 @@ Any action not on the allowlist, including actions added to the app in future, S
 #### Scenario: Allowlisted write succeeds
 - **WHEN** a visitor submits a valid form to create a new item
 - **THEN** the item is created
+
+#### Scenario: Patterns page changes a visitor-created item
+- **WHEN** a visitor applies a change on the patterns page of an item they created
+- **THEN** the change is saved
+
+#### Scenario: Patterns page refuses seeded items
+- **WHEN** a visitor opens or submits the patterns page of a seeded demo item
+- **THEN** the request is refused with the existing protected-item message, and no data changes
 
 ### Requirement: Sources and schedules are preset and read-only
 While demo mode is enabled, the Sources and Schedules pages SHALL show the preset demo rows, with no add, edit or delete controls. Visitors SHALL be able to link their own items only to preset demo Sources.
@@ -77,7 +86,7 @@ While demo mode is enabled, the system SHALL NOT allow visitors to set an item-s
 - **THEN** the saved item-source has a blank pinned URL and a blank URL suffix
 
 ### Requirement: Title patterns are restricted to a preset list
-While demo mode is enabled, title include and exclude patterns SHALL only be chosen from a preset list of demo patterns. The system SHALL NOT offer free-text pattern entry anywhere, including the single-item forms and the bulk-edit workspace. Any submitted pattern that is not in the preset list SHALL be rejected with a validation error, and the submission SHALL save nothing.
+While demo mode is enabled, title include and exclude patterns SHALL only be chosen from a preset list of demo patterns. The system SHALL NOT offer free-text pattern entry anywhere, including the single-item forms and the bulk-edit workspace, and the single-item patterns page. Any submitted pattern that is not in the preset list SHALL be rejected with a validation error, and the submission SHALL save nothing.
 
 #### Scenario: Visitor picks a preset pattern
 - **WHEN** a visitor adds a preset exclude pattern to an item-source of their own item
@@ -90,6 +99,14 @@ While demo mode is enabled, title include and exclude patterns SHALL only be cho
 #### Scenario: Bulk edit has no free-text pattern entry
 - **WHEN** a visitor opens the bulk-edit workspace
 - **THEN** each Source's pattern section offers add, remove or leave-unchanged controls for preset patterns only, with no free-text pattern box
+
+#### Scenario: Patterns page has no free-text pattern entry
+- **WHEN** a visitor opens the patterns page of an item they created
+- **THEN** each group, including All sources, offers add, remove or leave-unchanged controls for preset patterns only, with no free-text pattern box and no regex help
+
+#### Scenario: Require all stays available in demo mode
+- **WHEN** a visitor changes the Require all setting on the patterns page or single-source form of an item they created
+- **THEN** the setting is saved, since it involves no visitor-authored regex
 
 ### Requirement: Visitor input volume is bounded
 While demo mode is enabled, the system SHALL enforce these limits, each configurable as a demo-only setting:
