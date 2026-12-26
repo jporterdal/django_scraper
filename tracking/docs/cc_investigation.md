@@ -77,7 +77,7 @@ Every JSON-API vendor doc so far checks the response body's top-level keys for a
 Live check (2026-08-18): a plain `requests.get()` with only a standard browser `User-Agent` set succeeded (`200 OK` on the search page). No `Accept`, `Origin`, `Referer`, cookies, or auth were required to get a full, correctly rendered results page back.
 
 ```http
-User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36
+User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36
 ```
 
 Two observations on the currently-configured *empty* `request_headers`:

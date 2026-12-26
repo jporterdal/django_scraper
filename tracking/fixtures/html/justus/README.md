@@ -28,7 +28,7 @@
 
 `request_headers`:
 ```json
-{"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", "Accept": "application/json", "Accept-Language": "en-CA,en;q=0.9"}
+{"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36", "Accept": "application/json", "Accept-Language": "en-CA,en;q=0.9"}
 ```
 
 **Why `parser_key` has no value:** the response shape is `resources.results.products[]` (Shopify's own native predictive-search shape), which does **not** match `ShopifyParser.parse_data()`'s expected `hits.hits[]._source...` Elasticsearch shape (that shape belongs to `f2f`'s bespoke `prod-indexer` app, not to Shopify generally). None of the four registered parsers (`cc`, `shopify`, `storepass`, `wtfilters`) match this response. Writing a new parser is out of scope for this investigation — see [tracking/docs/justus_investigation.md](../../../docs/justus_investigation.md) §6 for the shape comparison and §4 for the field mapping a future parser would need.
@@ -59,7 +59,7 @@ url = (
     f'?q={quote_plus(term)}&resources[type]=product&resources[limit]=10'
 )
 headers = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36',
     'Accept': 'application/json',
     'Accept-Language': 'en-CA,en;q=0.9',
 }

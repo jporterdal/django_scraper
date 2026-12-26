@@ -31,7 +31,7 @@ The values below are copied from the **currently configured** `Source` row for k
 
 `request_headers`:
 ```json
-{"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", "Accept": "application/json", "Accept-Language": "en-CA,en;q=0.9"}
+{"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36", "Accept": "application/json", "Accept-Language": "en-CA,en;q=0.9"}
 ```
 
 Note on `pageSize`: the fixture above was originally captured with `pageSize/24` (per the recovered original README's refresh script), yielding 24 hits per page / 52 variant rows. The currently configured `base_search_url` uses `pageSize/100`, per the investigation doc's recommendation ("use `pageSize=100` for fewer requests if the API allows") — this is a deliberate config choice made after capture, not a mismatch to fix. If the fixture is refreshed (see below), it will naturally pick up `pageSize/100` and hit counts will differ from the numbers quoted above.
@@ -96,7 +96,7 @@ url = (
     f'/withFacets/false/pageSize/100/page/1/minimum_price/0.01/keyword/{quote_plus(term)}'
 )
 headers = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36',
     'Accept': 'application/json',
     'Accept-Language': 'en-CA,en;q=0.9',
 }

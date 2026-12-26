@@ -68,7 +68,7 @@ Verified findings about this endpoint:
 For the JSON API (`/search/suggest.json`):
 
 ```http
-User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36
+User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36
 Accept: application/json
 Accept-Language: en-CA,en;q=0.9
 ```
