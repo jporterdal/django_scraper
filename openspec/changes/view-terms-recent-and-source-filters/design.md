@@ -18,7 +18,7 @@ See `proposal.md` for the motivation and `specs/view-terms-filters/spec.md` for 
 - Do the expensive replay only for items that survive the cheap filters.
 
 **Non-Goals:**
-- No pagination, server-side search, or sort changes. DataTables sorting stays as is.
+- No pagination, server-side search, new sortable columns or server-side sorting. DataTables still does the sorting; only its state is carried (D9).
 - No persisted preference (no session or per-user default). The URL is the state.
 - No change to what "Updated" means or to how any price is calculated.
 - No scoping of "Update All Active" or "Update Selected" to the filters. Hidden rows are simply not checkable.
@@ -55,6 +55,10 @@ The new controls are links styled as the existing tag buttons: a toggle button f
 
 **D8. Empty states.**
 `searchableitem_list.html` shows "No search terms yet" when `object_list` is empty. With an active filter and an otherwise non-empty page, it shows a "No items match the current filters" row with a clear-filters link instead, so an empty result is not mistaken for an empty database. The view tells the template whether any filter is active and the total before filtering is nonzero.
+
+**D9. The sort lives in the URL and is applied in the browser.**
+`sort` is one of `term`, `tags`, `priority`, `price`; `dir` is `asc` or `desc`. A missing or unknown `sort` leaves the server's order, and a missing or unknown `dir` means `asc`. The template script passes the pair to DataTables as its initial order. When the operator sorts by a header, the script writes the pair into the address with `history.replaceState` and into every filter link (toggle, Source buttons, tag links, clear filters), without reloading. Server-rendered links already keep the two parameters, because `{% querystring %}` preserves keys it is not told to change. `price` means the displayed price, so under a Source it sorts by that Source's price. The view does not read either parameter.
+*Alternative: keep the sort in `sessionStorage`.* Rejected: it would re-apply an old sort on a later visit, and the URL is already the state.
 
 ## Risks / Trade-offs
 

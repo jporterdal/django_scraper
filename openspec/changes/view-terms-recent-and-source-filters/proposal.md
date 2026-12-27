@@ -11,6 +11,7 @@ The main summary page lists every item, so finding what actually changed in the 
   - shows a delta beside it: how far that price is above the item's lowest overall price, or a "Lowest" marker when the chosen Source is the lowest,
   - draws the price-history sparkline from the chosen Source's series instead of the winning Source's.
 - Both filters are GET parameters, so they are linkable and survive reloads, and they compose with each other and with the existing tag filter. The tag links and "All" link keep the active toggle and Source when switching tags.
+- The table's sort column and direction are kept in the URL (`sort`, `dir`) and carry over when the tag, Source or Recently updated filter changes.
 - The "Updated" badge, Stale, Failed and "checked" annotations stay item-level and are unaffected by the Source filter.
 - No schema change and no change to how any price is computed; the Source price reuses the per-source result the Latest-price replay already produces.
 

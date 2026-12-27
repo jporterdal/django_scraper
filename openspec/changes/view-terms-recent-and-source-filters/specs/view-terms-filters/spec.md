@@ -104,6 +104,29 @@ The Recently updated toggle, the Source filter and the tag filter SHALL all appl
 - **WHEN** Recently updated is on and source `a` is selected, and the operator chooses a tag
 - **THEN** the list is limited to that tag and Recently updated and source `a` are still applied
 
+### Requirement: Sort order carries across filter changes
+The sort column and direction chosen on the `view_terms` table SHALL be carried in the page URL and SHALL be applied again after the tag filter, Source filter or Recently updated toggle changes, or the filters are cleared. A price sort SHALL order by the price currently displayed. An unrecognised sort value SHALL be ignored without an error.
+
+#### Scenario: Choosing a Source keeps the price sort
+- **WHEN** the operator sorts by Latest Price under All and then chooses source `a`
+- **THEN** the Source view is immediately sorted by `a`'s price in the same direction
+
+#### Scenario: Switching tag or toggling Recently updated keeps the sort
+- **WHEN** the table is sorted and the operator chooses a tag or toggles Recently updated
+- **THEN** the resulting list is sorted by the same column and direction
+
+#### Scenario: Clearing filters keeps the sort
+- **WHEN** the table is sorted and the operator clears the filters
+- **THEN** the sort is still applied
+
+#### Scenario: Sort survives a reload
+- **WHEN** the operator sorts the table and reloads the page
+- **THEN** the same sort is applied
+
+#### Scenario: Unrecognised sort is ignored
+- **WHEN** the page is requested with a sort value that names no sortable column
+- **THEN** the list is shown in its default order with no error
+
 ### Requirement: Filters affect display only
 The filters SHALL change only which items are shown and which price is displayed. They SHALL NOT change an item's stored data, its list status badge, how any price is computed, or the set of items updated by the "Update All Active" action. An item's status badges (Updated, Stale, Failed, last-checked) SHALL describe the item's latest run across all its sources, regardless of the selected Source.
 
