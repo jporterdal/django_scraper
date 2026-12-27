@@ -296,16 +296,17 @@ def _replay_source_series(item_source, rows, source_jobs):
     return points, (None if final is None else (final.price, final.title))
 
 
-def _resolve_latest_known_prices_and_series(items):
-    """Replay every ``ItemSource`` of ``items``: Latest price plus per-pair series.
+def _replay_items(items):
+    """Replay every ``ItemSource`` of ``items``: per-pair series and winners.
 
-    One ``SearchResult`` query (both stock states), one ``ItemSource`` query and
-    one ``FetchJob`` query for all items, independent of item count.
+    One ``SearchResult`` query (both stock states), one ``FetchJob`` query and
+    one ``ItemSource`` query for all items, independent of item count. Each pair
+    is replayed with ``_replay_source_series``.
 
-    Returns ``(latest_prices, series_by_pair)``: ``latest_prices`` is
-    ``{item_id: (price, title, source_id)}`` for items with at least one
-    contributing source (cross-source ties: cheapest, then ``source_id``);
-    ``series_by_pair`` is ``{(item_id, source_id): points}``.
+    Returns ``(series_by_pair, winner_by_pair)``: ``series_by_pair`` is
+    ``{(item_id, source_id): points}`` for every ``ItemSource``;
+    ``winner_by_pair`` is ``{(item_id, source_id): (price, title)}`` and holds
+    only pairs whose replay has a final winner.
     """
     item_ids = [item.pk for item in items]
     if not item_ids:
@@ -325,8 +326,8 @@ def _resolve_latest_known_prices_and_series(items):
     ):
         jobs_by_pair[(job.item_id, job.source_id)].append(job)
 
-    winners_by_item = defaultdict(list)
     series_by_pair = {}
+    winner_by_pair = {}
     for item_source in ItemSource.objects.filter(item_id__in=item_ids).select_related(
         "item", "source"
     ):
@@ -336,15 +337,38 @@ def _resolve_latest_known_prices_and_series(items):
         )
         series_by_pair[pair] = points
         if winner is not None:
-            winners_by_item[item_source.item_id].append(
-                (winner[0], item_source.source_id, winner[1])
-            )
+            winner_by_pair[pair] = winner
+    return series_by_pair, winner_by_pair
 
-    latest_prices = {}
-    for item_id, winners in winners_by_item.items():
-        price, source_id, title = min(winners, key=lambda winner: (winner[0], winner[1]))
-        latest_prices[item_id] = (price, title, source_id)
-    return latest_prices, series_by_pair
+
+def _lowest_price_by_item(winner_by_pair):
+    """Cheapest contributing source per item: ``{item_id: (price, title, source_id)}``.
+
+    ``winner_by_pair`` is the ``(item_id, source_id): (price, title)`` mapping
+    from ``_replay_items``. Ties on price go to the lower ``source_id``. Items
+    with no winner are absent.
+    """
+    best = {}
+    for (item_id, source_id), (price, title) in winner_by_pair.items():
+        rank = (price, source_id)
+        if item_id not in best or rank < best[item_id][0]:
+            best[item_id] = (rank, (price, title, source_id))
+    return {item_id: entry for item_id, (_, entry) in best.items()}
+
+
+def _resolve_latest_known_prices_and_series(items):
+    """Replay every ``ItemSource`` of ``items``: Latest price plus per-pair series.
+
+    Built on ``_replay_items`` and ``_lowest_price_by_item``; the query count
+    does not depend on item count.
+
+    Returns ``(latest_prices, series_by_pair)``: ``latest_prices`` is
+    ``{item_id: (price, title, source_id)}`` for items with at least one
+    contributing source (cross-source ties: cheapest, then ``source_id``);
+    ``series_by_pair`` is ``{(item_id, source_id): points}``.
+    """
+    series_by_pair, winner_by_pair = _replay_items(items)
+    return _lowest_price_by_item(winner_by_pair), series_by_pair
 
 
 def _resolve_latest_known_prices(items):
@@ -638,21 +662,84 @@ class SearchableListView(ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        object_list = list(context["object_list"])
+        object_list = list(context["object_list"])  # tag-filtered list
+        unfiltered_count = len(object_list)
+        _annotate_item_list_status(object_list)
 
-        latest_prices, series_by_pair = _resolve_latest_known_prices_and_series(
-            object_list
+        # One ItemSource query: Source options (after the tag filter only) and
+        # each item's set of Source keys for the Source filter.
+        item_ids = [item.pk for item in object_list]
+        sources_by_key = {}
+        source_keys_by_item = defaultdict(set)
+        for item_source in ItemSource.objects.filter(
+            item_id__in=item_ids
+        ).select_related("source"):
+            source_keys_by_item[item_source.item_id].add(item_source.source_id)
+            sources_by_key[item_source.source_id] = item_source.source
+        source_options = [
+            {"key": source.key, "label": source.name or source.key}
+            for source in sorted(
+                sources_by_key.values(),
+                key=lambda source: ((source.name or source.key).casefold(), source.key),
+            )
+        ]
+        option_keys = {option["key"] for option in source_options}
+        requested_source = self.request.GET.get("source", "")
+        selected_source = (
+            requested_source
+            if requested_source and requested_source in option_keys
+            else ""
         )
+        recent_on = self.request.GET.get("recent") == "1"
+
+        if recent_on:
+            object_list = [
+                item for item in object_list if item.list_status == "updated"
+            ]
+        if selected_source:
+            object_list = [
+                item
+                for item in object_list
+                if selected_source in source_keys_by_item[item.pk]
+            ]
+
+        # Expensive replay only for the items that survived the cheap filters.
+        series_by_pair, winner_by_pair = _replay_items(object_list)
+        lowest_by_item = _lowest_price_by_item(winner_by_pair)
         forjson = {}
         for item in object_list:
-            price, title, source_id = latest_prices.get(item.pk, (None, None, None))
+            price, title, source_id = lowest_by_item.get(item.pk, (None, None, None))
             item.latest_known_minprice = price
             item.latest_known_minprice_title = title
             item.latest_known_minprice_source = source_id
 
+            if selected_source:
+                winner = winner_by_pair.get((item.pk, selected_source))
+                if winner is None:
+                    item.source_price = None
+                    item.source_title = None
+                    item.source_delta = None
+                    item.source_is_lowest = False
+                    history_source_id = None
+                else:
+                    source_price, source_title = winner
+                    item.source_price = source_price
+                    item.source_title = source_title
+                    source_cents = round(source_price, 2)
+                    lowest_cents = round(price, 2)
+                    item.source_is_lowest = source_cents == lowest_cents
+                    item.source_delta = (
+                        None
+                        if item.source_is_lowest
+                        else round(source_cents - lowest_cents, 2)
+                    )
+                    history_source_id = selected_source
+            else:
+                history_source_id = source_id
+
             history = []
-            if source_id is not None:
-                for point in series_by_pair.get((item.pk, source_id), ()):
+            if history_source_id is not None:
+                for point in series_by_pair.get((item.pk, history_source_id), ()):
                     ts = point["timestamp"]
                     history.append(
                         {
@@ -692,7 +779,11 @@ class SearchableListView(ListView):
                 )
 
         context["object_list"] = object_list
-        _annotate_item_list_status(context["object_list"])
+        context["recent_on"] = recent_on
+        context["source_options"] = source_options
+        context["selected_source"] = selected_source
+        context["filters_active"] = recent_on or selected_source != ""
+        context["unfiltered_count"] = unfiltered_count
         context["item_list_stale_threshold_hours"] = ITEM_LIST_STALE_THRESHOLD_HOURS
         return context
 
