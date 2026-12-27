@@ -44,16 +44,39 @@
                 </div>
             </div>
             <div class="card-body">
+                <div class="mb-3 d-flex flex-wrap gap-2 align-items-center">
+                    <a id="recent-toggle"
+                       href="{{ request.path }}{% if recent_on %}{% querystring recent=None update=None %}{% else %}{% querystring recent=1 update=None %}{% endif %}"
+                       aria-pressed="{% if recent_on %}true{% else %}false{% endif %}"
+                       class="js-keep-sort btn btn-sm {% if recent_on %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+                        Recently updated
+                    </a>
+                    <span class="text-muted ms-2 me-1">Source:</span>
+                    <a data-source-option=""
+                       href="{{ request.path }}{% querystring source=None update=None %}"
+                       aria-pressed="{% if selected_source == '' %}true{% else %}false{% endif %}"
+                       class="js-keep-sort btn btn-sm {% if selected_source == '' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+                        All
+                    </a>
+                    {% for option in source_options %}
+                    <a data-source-option="{{ option.key }}"
+                       href="{{ request.path }}{% querystring source=option.key update=None %}"
+                       aria-pressed="{% if selected_source == option.key %}true{% else %}false{% endif %}"
+                       class="js-keep-sort btn btn-sm {% if selected_source == option.key %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+                        {{ option.label }}
+                    </a>
+                    {% endfor %}
+                </div>
                 {% if tags %}
                 <div class="mb-3 d-flex flex-wrap gap-2 align-items-center">
                     <span class="text-muted me-1">Filter by tag:</span>
-                    <a href="{% url 'view_terms' %}"
-                       class="btn btn-sm {% if not active_tag_id %}btn-primary{% else %}btn-outline-primary{% endif %}">
+                    <a href="{{ request.path }}{% querystring tag=None update=None %}"
+                       class="js-keep-sort btn btn-sm {% if not active_tag_id %}btn-primary{% else %}btn-outline-primary{% endif %}">
                         All
                     </a>
                     {% for tag in tags %}
-                    <a href="{% url 'view_terms' %}?tag={{ tag.pk }}"
-                       class="btn btn-sm {% if active_tag_id == tag.pk|stringformat:'s' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+                    <a href="{{ request.path }}{% querystring tag=tag.pk update=None %}"
+                       class="js-keep-sort btn btn-sm {% if active_tag_id == tag.pk|stringformat:'s' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
                        {% if tag.color %}style="{% if active_tag_id == tag.pk|stringformat:'s' %}background-color: {{ tag.color }}; border-color: {{ tag.color }};{% else %}border-color: {{ tag.color }}; color: {{ tag.color }};{% endif %}"{% endif %}>
                         {{ tag.name }}
                     </a>
@@ -120,6 +143,26 @@
                                     {% endfor %}
                                 </td>
                                 <td>{{ item.get_priority_display }}</td>
+                                {% if selected_source %}
+                                <td data-order="{% if item.source_price is not None %}{{ item.source_price }}{% else %}-1{% endif %}">
+                                    {% if item.source_price is not None %}
+                                        <div>
+                                            ${{ item.source_price|floatformat:"2g" }} [{{ selected_source }}]
+                                        </div>
+                                        <div class="small text-muted">{{ item.source_title }}</div>
+                                        {% if item.source_is_lowest %}
+                                            <div class="small text-success">
+                                                <span data-testid="price-delta">Lowest</span>
+                                            </div>
+                                        {% elif item.source_delta is not None %}
+                                            <div class="small text-danger">
+                                                <span data-testid="price-delta">+${{ item.source_delta|floatformat:"2g" }}</span>
+                                            </div>
+                                        {% endif %}
+                                    {% else %}
+                                        <div class="text-muted">—</div>
+                                    {% endif %}
+                                {% else %}
                                 <td data-order="{{ item.latest_known_minprice|default:-1 }}">
                                     {% if item.latest_known_minprice is not None %}
                                         <div>
@@ -129,6 +172,7 @@
                                     {% else %}
                                         <div class="text-muted">—</div>
                                     {% endif %}
+                                {% endif %}
                                     <span class="badge {{ item.list_status_badge_class }}">{{ item.list_status_label }}</span>
                                     {% if item.list_is_stale %}
                                         <span class="badge text-bg-warning ms-1"
@@ -157,7 +201,11 @@
                             </tr>
                             {% empty %}
                             <tr>
+                                {% if filters_active and unfiltered_count > 0 %}
+                                <td colspan="7" class="text-muted">No items match the current filters. <a id="clear-filters" class="js-keep-sort" href="{{ request.path }}{% querystring recent=None source=None update=None %}">Clear filters</a></td>
+                                {% else %}
                                 <td colspan="7" class="text-muted">No search terms yet. <a href="{% url 'add_term' %}">Add one</a> to get started.</td>
+                                {% endif %}
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -178,12 +226,44 @@
 <script>
     $(document).ready(function() {
         {% if object_list %}
-        $('#itemTable').DataTable({
+        // The sort lives in the URL (?sort=&dir=) so it survives filter changes.
+        const sortColumns = { term: 1, tags: 2, priority: 3, price: 4 };
+        const params = new URLSearchParams(window.location.search);
+        const sortKey = params.get('sort');
+        const initialOrder = Object.hasOwn(sortColumns, sortKey)
+            ? [[sortColumns[sortKey], params.get('dir') === 'desc' ? 'desc' : 'asc']]
+            : [];
+
+        const table = $('#itemTable').DataTable({
             "paging": false,
             "info": false,
             "searching": false,
-            "order": [],
+            "order": initialOrder,
             "columnDefs": [{ "orderable": false, "targets": [0, 5, 6] }],
+        });
+
+        function withSort(href, key, dir) {
+            const url = new URL(href, window.location.href);
+            if (key) {
+                url.searchParams.set('sort', key);
+                url.searchParams.set('dir', dir);
+            } else {
+                url.searchParams.delete('sort');
+                url.searchParams.delete('dir');
+            }
+            return url.pathname + url.search;
+        }
+
+        // Bound after init, so only the operator's own sorting rewrites URLs.
+        table.on('order.dt', function() {
+            const [column, dir] = table.order()[0] || [];
+            const key = dir
+                ? Object.keys(sortColumns).find(name => sortColumns[name] === column)
+                : undefined;
+            history.replaceState(null, '', withSort(window.location.href, key, dir));
+            document.querySelectorAll('a.js-keep-sort').forEach(link => {
+                link.setAttribute('href', withSort(link.href, key, dir));
+            });
         });
         {% endif %}
 
